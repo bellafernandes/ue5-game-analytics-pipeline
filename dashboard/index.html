@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CoopGame Analytics</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: sans-serif; background: #0f0f13; color: #e2e2e6; min-height: 100vh; }
+  .topbar { background: #1a1a24; border-bottom: 0.5px solid #2e2e40; padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; }
+  .topbar h1 { font-size: 16px; font-weight: 500; letter-spacing: 0.02em; color: #e2e2e6; }
+  .topbar span { font-size: 12px; color: #6b6b80; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #1D9E75; display: inline-block; margin-right: 6px; }
+  .status-dot.offline { background: #E24B4A; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 28px 24px; }
+  .sessions-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .sessions-header h2 { font-size: 14px; font-weight: 500; color: #9898aa; text-transform: uppercase; letter-spacing: 0.08em; }
+  .btn { background: transparent; border: 0.5px solid #3e3e55; color: #b0b0c8; font-size: 13px; padding: 7px 14px; border-radius: 8px; cursor: pointer; transition: background 0.15s; }
+  .btn:hover { background: #1e1e2e; }
+  .btn.active { border-color: #7F77DD; color: #AFA9EC; background: #1e1e30; }
+  .sessions-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 32px; }
+  .session-row { background: #1a1a24; border: 0.5px solid #2e2e40; border-radius: 10px; padding: 14px 18px; cursor: pointer; display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 16px; transition: border-color 0.15s; }
+  .session-row:hover { border-color: #4e4e66; }
+  .session-row.selected { border-color: #7F77DD; background: #1e1e30; }
+  .session-row .map { font-size: 14px; font-weight: 500; color: #e2e2e6; }
+  .session-row .sid { font-size: 11px; color: #4e4e66; font-family: monospace; }
+  .badge { font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 500; }
+  .badge.victory { background: #085041; color: #5DCAA5; }
+  .badge.defeat { background: #501313; color: #F09595; }
+  .badge.abandoned { background: #3a3020; color: #EF9F27; }
+  .badge.unknown { background: #2a2a38; color: #888790; }
+  .dur { font-size: 13px; color: #6b6b80; }
+  .detail { display: none; }
+  .detail.visible { display: block; }
+  .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .metric-card { background: #1a1a24; border-radius: 8px; padding: 14px 16px; }
+  .metric-card .label { font-size: 12px; color: #6b6b80; margin-bottom: 6px; }
+  .metric-card .value { font-size: 22px; font-weight: 500; color: #e2e2e6; }
+  .metric-card .sub { font-size: 11px; color: #4e4e66; margin-top: 2px; }
+  .section-title { font-size: 13px; font-weight: 500; color: #6b6b80; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 12px; margin-top: 24px; }
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+  .chart-box { background: #1a1a24; border: 0.5px solid #2e2e40; border-radius: 10px; padding: 16px; }
+  .chart-box .chart-title { font-size: 12px; color: #6b6b80; margin-bottom: 12px; }
+  .heatmap-box { background: #1a1a24; border: 0.5px solid #2e2e40; border-radius: 10px; padding: 16px; margin-bottom: 24px; }
+  .heatmap-canvas { width: 100%; height: 320px; border-radius: 6px; background: #12121a; display: block; }
+  .players-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .players-table th { text-align: left; padding: 8px 12px; color: #6b6b80; font-weight: 500; border-bottom: 0.5px solid #2e2e40; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .players-table td { padding: 10px 12px; border-bottom: 0.5px solid #1e1e28; color: #c8c8d8; }
+  .players-table tr:last-child td { border-bottom: none; }
+  .empty { color: #4e4e66; font-size: 13px; text-align: center; padding: 40px; }
+  .loading { color: #6b6b80; font-size: 13px; text-align: center; padding: 40px; }
+  .error-box { background: #200f0f; border: 0.5px solid #5a2020; border-radius: 10px; padding: 16px 20px; color: #F09595; font-size: 13px; margin-bottom: 24px; }
+  .heatmap-legend { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #6b6b80; margin-top: 8px; }
+  .legend-grad { width: 80px; height: 8px; border-radius: 4px; background: linear-gradient(to right, #1a1a24, #7F77DD, #EEEDFE); }
+  @media (max-width: 600px) { .charts-row { grid-template-columns: 1fr; } .session-row { grid-template-columns: 1fr auto; } }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>CoopGame Analytics</h1>
+  <span><span class="status-dot" id="statusDot"></span><span id="statusText">conectando...</span></span>
+</div>
+
+<div class="container">
+  <div id="errorBox" class="error-box" style="display:none">
+    Backend não encontrado em <strong>http://127.0.0.1:8000</strong>. Rode o <code>start.bat</code> e recarregue a página.
+  </div>
+
+  <div class="sessions-header">
+    <h2>Sessões</h2>
+    <button class="btn" onclick="loadSessions()">↻ Atualizar</button>
+  </div>
+
+  <div class="sessions-list" id="sessionsList">
+    <div class="loading">Carregando sessões...</div>
+  </div>
+
+  <div class="detail" id="detailPanel">
+    <div class="section-title">Resumo da sessão</div>
+    <div class="metrics-grid" id="metricsGrid"></div>
+
+    <div class="section-title">Jogadores</div>
+    <div style="background:#1a1a24; border:0.5px solid #2e2e40; border-radius:10px; overflow:hidden; margin-bottom:24px;">
+      <table class="players-table" id="playersTable">
+        <thead>
+          <tr>
+            <th>Jogador</th>
+            <th>Kills</th>
+            <th>Mortes</th>
+            <th>Headshots</th>
+            <th>Dano causado</th>
+            <th>Dano recebido</th>
+            <th>Distância (m)</th>
+            <th>Slides</th>
+            <th>Crouchs</th>
+          </tr>
+        </thead>
+        <tbody id="playersBody"></tbody>
+      </table>
+    </div>
+
+    <div class="charts-row">
+      <div class="chart-box">
+        <div class="chart-title">Kills por jogador</div>
+        <div style="position:relative; height:200px;">
+          <canvas id="killsChart" role="img" aria-label="Kills por jogador"></canvas>
+        </div>
+      </div>
+      <div class="chart-box">
+        <div class="chart-title">Dano causado vs recebido</div>
+        <div style="position:relative; height:200px;">
+          <canvas id="damageChart" role="img" aria-label="Dano causado vs recebido por jogador"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">Heatmap de posições</div>
+    <div class="heatmap-box">
+      <canvas class="heatmap-canvas" id="heatmapCanvas"></canvas>
+      <div class="heatmap-legend">
+        <span>Baixa densidade</span>
+        <div class="legend-grad"></div>
+        <span>Alta densidade</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const API = 'http://127.0.0.1:8000';
+let killsChartInst = null;
+let damageChartInst = null;
+
+async function checkHealth() {
+  try {
+    const r = await fetch(API + '/health');
+    if (r.ok) {
+      document.getElementById('statusDot').classList.remove('offline');
+      document.getElementById('statusText').textContent = 'backend online';
+      document.getElementById('errorBox').style.display = 'none';
+      return true;
+    }
+  } catch {}
+  document.getElementById('statusDot').classList.add('offline');
+  document.getElementById('statusText').textContent = 'backend offline';
+  document.getElementById('errorBox').style.display = 'block';
+  document.getElementById('sessionsList').innerHTML = '<div class="empty">Nenhuma sessão encontrada</div>';
+  return false;
+}
+
+function resultBadge(result) {
+  const r = (result || '').toLowerCase();
+  const map = { victory: 'victory', defeat: 'defeat', abandoned: 'abandoned' };
+  const cls = map[r] || 'unknown';
+  const labels = { victory: 'Vitória', defeat: 'Derrota', abandoned: 'Abandonada', unknown: result || 'Desconhecido' };
+  return `<span class="badge ${cls}">${labels[cls] || result}</span>`;
+}
+
+function fmtDuration(s) {
+  if (!s) return '—';
+  const m = Math.floor(s / 60), sec = Math.round(s % 60);
+  return m > 0 ? `${m}m ${sec}s` : `${sec}s`;
+}
+
+function shortId(id) {
+  return id ? id.substring(0, 8) + '…' : '—';
+}
+
+async function loadSessions() {
+  const ok = await checkHealth();
+  if (!ok) return;
+  const r = await fetch(API + '/sessions');
+  const sessions = await r.json();
+  const list = document.getElementById('sessionsList');
+  if (!sessions.length) { list.innerHTML = '<div class="empty">Nenhuma sessão gravada ainda</div>'; return; }
+  list.innerHTML = sessions.map(s => `
+    <div class="session-row" id="row-${s.session_id}" onclick="loadDetail('${s.session_id}')">
+      <div>
+        <div class="map">${s.map_name || 'Mapa desconhecido'}</div>
+        <div class="sid">${shortId(s.session_id)}</div>
+      </div>
+      <div class="dur">${fmtDuration(s.duration_s)}</div>
+      <div class="dur">${s.player_count || 0} jogador${s.player_count !== 1 ? 'es' : ''}</div>
+      ${resultBadge(s.result)}
+    </div>
+  `).join('');
+}
+
+async function loadDetail(sessionId) {
+  document.querySelectorAll('.session-row').forEach(r => r.classList.remove('selected'));
+  const row = document.getElementById('row-' + sessionId);
+  if (row) row.classList.add('selected');
+
+  const r = await fetch(API + '/sessions/' + sessionId);
+  const data = await r.json();
+
+  document.getElementById('detailPanel').classList.add('visible');
+
+  renderMetrics(data);
+  renderPlayersTable(data);
+  renderKillsChart(data);
+  renderDamageChart(data);
+  renderHeatmap(data);
+
+  document.getElementById('detailPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderMetrics(data) {
+  const s = data.session;
+  const combatAll = data.combat || [];
+  const totalKills = combatAll.reduce((a, c) => a + (c.kills || 0), 0);
+  const totalDeaths = combatAll.reduce((a, c) => a + (c.deaths || 0), 0);
+  const totalDmg = combatAll.reduce((a, c) => a + (c.damage_dealt || 0), 0);
+  const movAll = data.movement || [];
+  const totalDist = movAll.reduce((a, m) => a + (m.distance_cm || 0), 0);
+
+  document.getElementById('metricsGrid').innerHTML = `
+    <div class="metric-card"><div class="label">Duração</div><div class="value">${fmtDuration(s.duration_s)}</div></div>
+    <div class="metric-card"><div class="label">Jogadores</div><div class="value">${s.player_count || 0}</div></div>
+    <div class="metric-card"><div class="label">Total de kills</div><div class="value">${totalKills}</div></div>
+    <div class="metric-card"><div class="label">Total de mortes</div><div class="value">${totalDeaths}</div></div>
+    <div class="metric-card"><div class="label">Dano total</div><div class="value">${Math.round(totalDmg).toLocaleString()}</div></div>
+    <div class="metric-card"><div class="label">Distância total</div><div class="value">${Math.round(totalDist / 100).toLocaleString()}</div><div class="sub">metros</div></div>
+    <div class="metric-card"><div class="label">Amostras heatmap</div><div class="value">${(data.positions || []).length}</div></div>
+    <div class="metric-card"><div class="label">Resultado</div><div class="value" style="font-size:14px; margin-top:4px;">${resultBadge(s.result)}</div></div>
+  `;
+}
+
+function renderPlayersTable(data) {
+  const combatMap = {};
+  (data.combat || []).forEach(c => { combatMap[c.player_id] = c; });
+  const movMap = {};
+  (data.movement || []).forEach(m => { movMap[m.player_id] = m; });
+
+  const playerIds = [...new Set([
+    ...(data.combat || []).map(c => c.player_id),
+    ...(data.movement || []).map(m => m.player_id)
+  ])];
+
+  if (!playerIds.length) {
+    document.getElementById('playersBody').innerHTML = '<tr><td colspan="9" style="text-align:center; color:#4e4e66; padding:20px;">Sem dados de jogadores</td></tr>';
+    return;
+  }
+
+  document.getElementById('playersBody').innerHTML = playerIds.map(pid => {
+    const c = combatMap[pid] || {};
+    const m = movMap[pid] || {};
+    return `<tr>
+      <td style="color:#e2e2e6; font-weight:500;">${pid}</td>
+      <td>${c.kills || 0}</td>
+      <td>${c.deaths || 0}</td>
+      <td>${c.headshots || 0}</td>
+      <td>${Math.round(c.damage_dealt || 0).toLocaleString()}</td>
+      <td>${Math.round(c.damage_taken || 0).toLocaleString()}</td>
+      <td>${Math.round((m.distance_cm || 0) / 100).toLocaleString()}</td>
+      <td>${m.slide_count || 0}</td>
+      <td>${m.crouch_count || 0}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderKillsChart(data) {
+  if (killsChartInst) { killsChartInst.destroy(); killsChartInst = null; }
+  const labels = (data.combat || []).map(c => c.player_id);
+  const values = (data.combat || []).map(c => c.kills || 0);
+  killsChartInst = new Chart(document.getElementById('killsChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Kills',
+        data: values,
+        backgroundColor: '#534AB7',
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#6b6b80', font: { size: 12 } }, grid: { color: '#1e1e28' } },
+        y: { ticks: { color: '#6b6b80', font: { size: 12 } }, grid: { color: '#1e1e28' }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+function renderDamageChart(data) {
+  if (damageChartInst) { damageChartInst.destroy(); damageChartInst = null; }
+  const labels = (data.combat || []).map(c => c.player_id);
+  damageChartInst = new Chart(document.getElementById('damageChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Causado', data: (data.combat || []).map(c => Math.round(c.damage_dealt || 0)), backgroundColor: '#1D9E75', borderRadius: 4 },
+        { label: 'Recebido', data: (data.combat || []).map(c => Math.round(c.damage_taken || 0)), backgroundColor: '#993C1D', borderRadius: 4 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false }
+      },
+      scales: {
+        x: { ticks: { color: '#6b6b80', font: { size: 12 } }, grid: { color: '#1e1e28' } },
+        y: { ticks: { color: '#6b6b80', font: { size: 12 } }, grid: { color: '#1e1e28' }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+function renderHeatmap(data) {
+  const canvas = document.getElementById('heatmapCanvas');
+  const ctx = canvas.getContext('2d');
+  const samples = data.positions || [];
+
+  canvas.width = canvas.offsetWidth || 800;
+  canvas.height = 320;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#12121a';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (!samples.length) {
+    ctx.fillStyle = '#4e4e66';
+    ctx.font = '13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Sem amostras de posição para esta sessão', canvas.width / 2, canvas.height / 2);
+    return;
+  }
+
+  const xs = samples.map(s => s.x);
+  const ys = samples.map(s => s.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const rangeX = maxX - minX || 1;
+  const rangeY = maxY - minY || 1;
+  const pad = 40;
+
+  function toCanvas(x, y) {
+    return {
+      cx: pad + ((x - minX) / rangeX) * (canvas.width - pad * 2),
+      cy: pad + ((y - minY) / rangeY) * (canvas.height - pad * 2),
+    };
+  }
+
+  // Desenha os pontos como círculos semi-transparentes para criar efeito de densidade
+  samples.forEach(s => {
+    const { cx, cy } = toCanvas(s.x, s.y);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(127, 119, 221, 0.08)';
+    ctx.fill();
+  });
+
+  // Pontos centrais
+  samples.forEach(s => {
+    const { cx, cy } = toCanvas(s.x, s.y);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 2, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(175, 169, 236, 0.6)';
+    ctx.fill();
+  });
+
+  // Eixos
+  ctx.strokeStyle = '#2e2e40';
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  ctx.moveTo(pad, pad); ctx.lineTo(pad, canvas.height - pad);
+  ctx.moveTo(pad, canvas.height - pad); ctx.lineTo(canvas.width - pad, canvas.height - pad);
+  ctx.stroke();
+
+  // Labels dos eixos
+  ctx.fillStyle = '#4e4e66';
+  ctx.font = '11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`X: ${Math.round(minX)} → ${Math.round(maxX)}`, canvas.width / 2, canvas.height - 8);
+  ctx.save();
+  ctx.translate(12, canvas.height / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText(`Y: ${Math.round(minY)} → ${Math.round(maxY)}`, 0, 0);
+  ctx.restore();
+}
+
+loadSessions();
+</script>
+</body>
+</html>

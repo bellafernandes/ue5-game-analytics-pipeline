@@ -1,0 +1,9 @@
+# Database
+*.db
+
+# Generated Exports
+powerbi_export/
+
+# Python
+__pycache__/
+*.pyc
