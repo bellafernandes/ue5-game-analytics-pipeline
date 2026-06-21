@@ -8,7 +8,7 @@
 
 
 // ---------------------------------------------------------------------------
-//  Resultado da sessão
+//  Resultado da sessÃ£o
 // ---------------------------------------------------------------------------
 
 UENUM(BlueprintType)
@@ -22,7 +22,7 @@ enum class ESessionResult : uint8
 
 
 // ---------------------------------------------------------------------------
-//  Amostra de posição — coletada por timer a cada 2s
+//  Amostra de posiÃ§Ã£o â€” coletada por timer a cada 2s
 // ---------------------------------------------------------------------------
 
 USTRUCT(BlueprintType)
@@ -30,15 +30,12 @@ struct FPositionSample
 {
     GENERATED_BODY()
 
-    // Posição no mundo
     UPROPERTY()
     FVector Location = FVector::ZeroVector;
 
-    // Tempo desde o início da sessão (segundos)
     UPROPERTY()
     float SessionTime = 0.f;
 
-    // Útil para filtrar por jogador no heatmap
     UPROPERTY()
     FString PlayerId;
 };
@@ -68,7 +65,6 @@ struct FCombatData
     UPROPERTY(BlueprintReadOnly)
     float DamageTaken = 0.f;
 
-    // Posição da última morte — útil para death heatmap
     UPROPERTY(BlueprintReadOnly)
     FVector LastDeathLocation = FVector::ZeroVector;
 };
@@ -83,30 +79,40 @@ struct FMovementData
 {
     GENERATED_BODY()
 
-    // Distância total percorrida (cm — unidade padrão do UE)
+    // DistÃ¢ncia total percorrida (cm â€” unidade padrÃ£o do UE)
     UPROPERTY(BlueprintReadOnly)
     float DistanceTraveled = 0.f;
 
-    // Quantas vezes o crouch/slide foi ativado
     UPROPERTY(BlueprintReadOnly)
     int32 SlideCount = 0;
 
     UPROPERTY(BlueprintReadOnly)
     int32 CrouchCount = 0;
 
-    // Tempo total em crouch (segundos)
     UPROPERTY(BlueprintReadOnly)
     float TimeInCrouch = 0.f;
 
-    // Posição anterior — usada internamente pelo subsystem para calcular delta
-    // Não é serializada para o backend
+    // Cover â€” mÃ©trica de furtividade
+    UPROPERTY(BlueprintReadOnly)
+    int32 CoverCount = 0;
+
+    UPROPERTY(BlueprintReadOnly)
+    float TimeInCover = 0.f;
+
+    // Campos internos â€” nÃ£o serializados
     UPROPERTY(Transient)
     FVector LastKnownLocation = FVector::ZeroVector;
+
+    UPROPERTY(Transient)
+    float CrouchStartTime = 0.f;
+
+    UPROPERTY(Transient)
+    float CoverStartTime = 0.f;
 };
 
 
 // ---------------------------------------------------------------------------
-//  Dados gerais da sessão
+//  Dados gerais da sessÃ£o
 // ---------------------------------------------------------------------------
 
 USTRUCT(BlueprintType)
@@ -114,14 +120,12 @@ struct FSessionData
 {
     GENERATED_BODY()
 
-    // ID único por sessão — gerado no início via FGuid
     UPROPERTY()
     FString SessionId;
 
     UPROPERTY()
     FString MapName;
 
-    // Hora de início em UTC — preenchida em OnSessionStart
     UPROPERTY()
     FString StartTimeISO;
 
@@ -131,7 +135,6 @@ struct FSessionData
     UPROPERTY()
     ESessionResult Result = ESessionResult::Unknown;
 
-    // Número de jogadores que participaram
     UPROPERTY()
     int32 PlayerCount = 0;
 };
@@ -149,14 +152,12 @@ struct FAnalyticsPayload
     UPROPERTY()
     FSessionData Session;
 
-    // Chave = PlayerId (NetId como string ou nome local)
     UPROPERTY()
     TMap<FString, FCombatData> CombatPerPlayer;
 
     UPROPERTY()
     TMap<FString, FMovementData> MovementPerPlayer;
 
-    // Todas as amostras de posição da sessão
     UPROPERTY()
     TArray<FPositionSample> PositionSamples;
 };

@@ -21,7 +21,7 @@ conn = sqlite3.connect(DB_PATH)
 #  Carrega e prepara os dados
 # ============================================================
 
-combat = pd.read_sql_query("SELECT * FROM combat", conn)
+combat   = pd.read_sql_query("SELECT * FROM combat", conn)
 movement = pd.read_sql_query("SELECT * FROM movement", conn)
 sessions = pd.read_sql_query("SELECT session_id, map_name, duration_s FROM sessions", conn)
 conn.close()
@@ -46,24 +46,26 @@ combat["damage_ratio"] = (
 
 # Agrega por jogador (média entre todas as sessões)
 combat_agg = combat.groupby("player_id").agg(
-    sessions_played  = ("session_id", "count"),
-    avg_kills        = ("kills", "mean"),
-    avg_deaths       = ("deaths", "mean"),
-    avg_headshots    = ("headshots", "mean"),
-    avg_damage_dealt = ("damage_dealt", "mean"),
-    avg_damage_taken = ("damage_taken", "mean"),
-    avg_kda          = ("kda", "mean"),
-    avg_headshot_rate= ("headshot_rate", "mean"),
-    avg_damage_ratio = ("damage_ratio", "mean"),
+    sessions_played   = ("session_id", "count"),
+    avg_kills         = ("kills", "mean"),
+    avg_deaths        = ("deaths", "mean"),
+    avg_headshots     = ("headshots", "mean"),
+    avg_damage_dealt  = ("damage_dealt", "mean"),
+    avg_damage_taken  = ("damage_taken", "mean"),
+    avg_kda           = ("kda", "mean"),
+    avg_headshot_rate = ("headshot_rate", "mean"),
+    avg_damage_ratio  = ("damage_ratio", "mean"),
 ).round(2).reset_index()
 
 # Agrega movimento por jogador
 if not movement.empty:
     movement["distance_m"] = (movement["distance_cm"] / 100).round(1)
     movement_agg = movement.groupby("player_id").agg(
-        avg_distance_m   = ("distance_m", "mean"),
-        total_slides     = ("slide_count", "sum"),
-        total_crouches   = ("crouch_count", "sum"),
+        avg_distance_m     = ("distance_m", "mean"),
+        total_slides       = ("slide_count", "sum"),
+        total_crouches     = ("crouch_count", "sum"),
+        total_covers       = ("cover_count", "sum"),
+        avg_time_in_cover  = ("time_in_cover", "mean"),
         avg_time_in_crouch = ("time_in_crouch", "mean"),
     ).round(2).reset_index()
     df = pd.merge(combat_agg, movement_agg, on="player_id", how="left")
@@ -73,36 +75,41 @@ else:
     df["total_slides"]       = 0
     df["total_crouches"]     = 0
     df["avg_time_in_crouch"] = 0.0
+    df["total_covers"]       = 0
+    df["avg_time_in_cover"]  = 0.0
 
 
 # ============================================================
 #  Normalização 0-1 para scoring
-#  (evita que uma métrica domine as outras por escala)
+#
+#  Com um único jogador, max == min e o range é zero.
+#  Retornamos 0.0 em vez de 0.5 para não inflar scores
+#  artificialmente e forçar uma classificação incorreta.
 # ============================================================
 
 def normalize(series):
     rng = series.max() - series.min()
     if rng == 0:
-        return pd.Series([0.5] * len(series), index=series.index)
+        return pd.Series([0.0] * len(series), index=series.index)
     return (series - series.min()) / rng
 
 
-df["score_aggression"]  = normalize(df["avg_kills"] + df["avg_damage_dealt"])
-df["score_precision"]   = normalize(df["avg_headshot_rate"])
-df["score_mobility"]    = normalize(df["avg_distance_m"] + df["total_slides"])
-df["score_survival"]    = normalize(df["avg_kda"] - df["avg_deaths"])
-df["score_stealth"]     = normalize(df["total_crouches"] + df["avg_time_in_crouch"])
+df["score_aggression"] = normalize(df["avg_kills"] + df["avg_damage_dealt"])
+df["score_precision"]  = normalize(df["avg_headshot_rate"])
+df["score_mobility"]   = normalize(df["avg_distance_m"] + df["total_slides"])
+df["score_survival"]   = normalize(df["avg_kda"] - df["avg_deaths"])
+df["score_stealth"]    = normalize(df["total_covers"] + df["avg_time_in_cover"])
 
 
 # ============================================================
 #  Classificação por perfil
 # ============================================================
 #
-#  Rusher   → alta agressividade e mobilidade, mortes altas
+#  Rusher   → alta agressividade e mobilidade
 #  Sniper   → alta precisão (headshot rate), baixa mobilidade
-#  Survivor → alto KDA, baixas mortes, dano equilibrado
-#  Support  → dano causado alto, mortes baixas, muito crouch
-#  Casual   → métricas medianas em tudo
+#  Survivor → alto KDA, baixas mortes
+#  Stealth  → muito crouch, movimento lento, cover
+#  Casual   → sem tendência dominante ou dados insuficientes
 
 def classify(row):
     scores = {
@@ -114,7 +121,11 @@ def classify(row):
 
     best_score = max(scores.values())
 
-    # Se nenhum perfil se destaca, é Casual
+    # Todos os scores iguais = jogador único sem referência comparativa
+    if len(set(round(v, 4) for v in scores.values())) == 1:
+        return "Casual", 0.0
+
+    # Nenhum perfil se destaca o suficiente
     if best_score < 0.35:
         return "Casual", best_score
 
@@ -128,7 +139,7 @@ df[["profile", "profile_confidence"]] = df.apply(
 
 
 # ============================================================
-#  Descrições dos perfis (para o Power BI)
+#  Descrições dos perfis
 # ============================================================
 
 profile_descriptions = {
@@ -143,7 +154,7 @@ df["profile_description"] = df["profile"].map(profile_descriptions)
 
 
 # ============================================================
-#  Seleciona colunas finais e exporta
+#  Exporta
 # ============================================================
 
 output_cols = [
@@ -151,6 +162,7 @@ output_cols = [
     "avg_kills", "avg_deaths", "avg_headshots",
     "avg_kda", "avg_headshot_rate", "avg_damage_dealt", "avg_damage_taken", "avg_damage_ratio",
     "avg_distance_m", "total_slides", "total_crouches", "avg_time_in_crouch",
+    "total_covers", "avg_time_in_cover",
     "score_aggression", "score_precision", "score_mobility", "score_survival", "score_stealth",
     "profile", "profile_confidence", "profile_description",
 ]
@@ -160,8 +172,9 @@ result.to_csv(f"{OUTPUT_DIR}/player_segments.csv", index=False, encoding="utf-8-
 
 print(f"Segmentação concluída — {len(result)} jogador(es) classificado(s):\n")
 for _, row in result.iterrows():
+    conf = f"{row['profile_confidence']:.0%}" if row['profile_confidence'] > 0 else "n/a (sessão única)"
     print(f"  {row['player_id']:20s} → {row['profile']:10s} "
-          f"(confiança: {row['profile_confidence']:.0%}) | "
+          f"(confiança: {conf}) | "
           f"KDA: {row['avg_kda']} | Headshot rate: {row['avg_headshot_rate']}%")
 
 print(f"\nArquivo gerado: ./{OUTPUT_DIR}/player_segments.csv")
