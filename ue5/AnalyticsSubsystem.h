@@ -8,7 +8,7 @@
 #include "HttpModule.h"
 #include "Interfaces/IHttpRequest.h"
 #include "Interfaces/IHttpResponse.h"
-#include "AnalyticsTypes.h"
+#include "Analytics/AnalyticsTypes.h"
 #include "AnalyticsSubsystem.generated.h"
 
 UCLASS()
@@ -64,7 +64,7 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Analytics|Movement")
     void RecordCrouchEnd(const FString& PlayerId);
 
- 
+    /** Cover — chamar nos nós "Starting using cover" e "Exiting from cover" */
     UFUNCTION(BlueprintCallable, Category = "Analytics|Movement")
     void RecordCoverStart(const FString& PlayerId);
 
@@ -78,8 +78,12 @@ public:
     //  Heatmap
     // -----------------------------------------------------------------
 
+    /**
+     * Registra o pawn para amostragem de posição no heatmap.
+     * @param bIsPlayer  true para personagem controlado pelo jogador, false para inimigos/NPCs.
+     */
     UFUNCTION(BlueprintCallable, Category = "Analytics|Heatmap")
-    void RegisterPlayerPawn(const FString& PlayerId, APawn* Pawn);
+    void RegisterPlayerPawn(const FString& PlayerId, APawn* Pawn, bool bIsPlayer = false);
 
     UFUNCTION(BlueprintCallable, Category = "Analytics|Heatmap")
     void UnregisterPlayerPawn(const FString& PlayerId);
@@ -106,17 +110,21 @@ private:
     TArray<FPositionSample>      PositionSamples;
 
     TMap<FString, TWeakObjectPtr<APawn>> RegisteredPawns;
+
+    // IDs dos pawns controlados pelo jogador humano (bIsPlayer = true)
+    TSet<FString> PlayerControlledIds;
+
     TMap<FString, float> CrouchStartTimes;
     TMap<FString, float> CoverStartTimes;
 
-    bool  bSessionActive = false;
+    bool  bSessionActive   = false;
     float SessionStartTime = 0.f;
 
     FTimerHandle HeatmapTimerHandle;
     FTimerHandle HeartbeatTimerHandle;
 
     static constexpr float HeatmapSampleInterval = 2.f;
-    static constexpr float HeartbeatInterval = 5.f;
+    static constexpr float HeartbeatInterval     = 5.f;
 
     void SamplePositions();
     void SendHeartbeat();
@@ -125,7 +133,7 @@ private:
     void SendToBackend(const FString& JsonPayload);
     void OnHTTPResponse(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bSuccess);
 
-    FCombatData& GetOrCreateCombat(const FString& PlayerId);
+    FCombatData&   GetOrCreateCombat(const FString& PlayerId);
     FMovementData& GetOrCreateMovement(const FString& PlayerId);
     float GetSessionElapsed() const;
 };

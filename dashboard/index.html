@@ -122,7 +122,25 @@
     <div class="section-title">Heatmap de posições</div>
     <div class="heatmap-box">
       <canvas class="heatmap-canvas" id="heatmapCanvas"></canvas>
-      <div class="heatmap-legend"><span>Baixa densidade</span><div class="legend-grad"></div><span>Alta densidade</span></div>
+      <div class="heatmap-legend" style="flex-wrap:wrap; gap:12px;">
+        <span>Baixa densidade</span><div class="legend-grad"></div><span>Alta densidade</span>
+        <span style="display:flex;align-items:center;gap:6px;margin-left:12px;">
+          <span style="width:10px;height:10px;border-radius:50%;background:rgba(175,169,236,0.65);display:inline-block;"></span>
+          Trajeto do jogador
+        </span>
+        <span style="display:flex;align-items:center;gap:6px;">
+          <span style="width:10px;height:10px;border-radius:50%;background:rgba(242,100,100,0.65);display:inline-block;"></span>
+          Trajeto dos inimigos
+        </span>
+        <span style="display:flex;align-items:center;gap:6px;">
+          <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="#E24B4A" stroke="#fff" stroke-width="1"/><line x1="4" y1="4" x2="10" y2="10" stroke="#fff" stroke-width="1.5"/><line x1="10" y1="4" x2="4" y2="10" stroke="#fff" stroke-width="1.5"/></svg>
+          Morte do jogador
+        </span>
+        <span style="display:flex;align-items:center;gap:6px;">
+          <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="#EF9F27" stroke="#fff" stroke-width="1"/><circle cx="7" cy="7" r="2.5" fill="#fff"/><line x1="7" y1="1" x2="7" y2="4" stroke="#fff" stroke-width="1.2"/><line x1="7" y1="10" x2="7" y2="13" stroke="#fff" stroke-width="1.2"/><line x1="1" y1="7" x2="4" y2="7" stroke="#fff" stroke-width="1.2"/><line x1="10" y1="7" x2="13" y2="7" stroke="#fff" stroke-width="1.2"/></svg>
+          Kill de inimigo
+        </span>
+      </div>
     </div>
 
     <div class="section-title">Perfil de jogadores</div>
@@ -275,7 +293,7 @@ function renderLiveDetail(live) {
   renderDmgTakenChart(combatData);
 
   // Heatmap
-  renderHeatmap({ positions: live.positions || [] });
+  renderHeatmap({ positions: live.positions || [], combat: live.combat || [] });
 
   // Segmentação — carrega só uma vez por sessão ao vivo
   if (!segmentsLoaded) {
@@ -413,23 +431,120 @@ function renderDmgTakenChart(data) { makeBar('dmgTakenChart', (data.combat||[]).
 function renderHeatmap(data) {
   const canvas = document.getElementById('heatmapCanvas');
   const ctx = canvas.getContext('2d');
-  const samples = data.positions||[];
+  const samples  = data.positions||[];
+  const combat   = data.combat||[];
   canvas.width = canvas.offsetWidth||800; canvas.height = 320;
   ctx.fillStyle='#12121a'; ctx.fillRect(0,0,canvas.width,canvas.height);
-  if (!samples.length) {
+
+  // Coleta todas as coordenadas para calcular bounds (posições + mortes + kills)
+  const allX = [], allY = [];
+  samples.forEach(s => { allX.push(s.x); allY.push(s.y); });
+  combat.forEach(c => {
+    if (c.death_x !== undefined && (c.death_x !== 0 || c.death_y !== 0)) {
+      allX.push(c.death_x); allY.push(c.death_y);
+    }
+  });
+
+  if (!allX.length) {
     ctx.fillStyle='#4e4e66'; ctx.font='13px sans-serif'; ctx.textAlign='center';
     ctx.fillText('Sem amostras de posição ainda', canvas.width/2, canvas.height/2);
     return;
   }
-  const xs=samples.map(s=>s.x), ys=samples.map(s=>s.y);
-  const minX=Math.min(...xs), maxX=Math.max(...xs);
-  const minY=Math.min(...ys), maxY=Math.max(...ys);
+
+  const minX=Math.min(...allX), maxX=Math.max(...allX);
+  const minY=Math.min(...allY), maxY=Math.max(...allY);
   const rangeX=maxX-minX||1, rangeY=maxY-minY||1, pad=40;
+
   function tc(x,y) {
-    return { cx:pad+((x-minX)/rangeX)*(canvas.width-pad*2), cy:pad+((y-minY)/rangeY)*(canvas.height-pad*2) };
+    return {
+      cx: pad+((x-minX)/rangeX)*(canvas.width-pad*2),
+      cy: pad+((y-minY)/rangeY)*(canvas.height-pad*2)
+    };
   }
-  samples.forEach(s=>{ const {cx,cy}=tc(s.x,s.y); ctx.beginPath(); ctx.arc(cx,cy,10,0,Math.PI*2); ctx.fillStyle='rgba(127,119,221,0.07)'; ctx.fill(); });
-  samples.forEach(s=>{ const {cx,cy}=tc(s.x,s.y); ctx.beginPath(); ctx.arc(cx,cy,2.5,0,Math.PI*2); ctx.fillStyle='rgba(175,169,236,0.65)'; ctx.fill(); });
+
+  const PLAYER_ID_HM = 'BP_MainCharacter0';
+  const playerSamples = samples.filter(s => s.is_player === true  || s.player_id === PLAYER_ID_HM || s.is_player === 1);
+  const enemySamples  = samples.filter(s => s.is_player === false || s.is_player === 0 && s.player_id !== PLAYER_ID_HM);
+
+  // Camada 1 — halo de densidade do jogador
+  playerSamples.forEach(s => {
+    const {cx,cy}=tc(s.x,s.y);
+    ctx.beginPath(); ctx.arc(cx,cy,10,0,Math.PI*2);
+    ctx.fillStyle='rgba(127,119,221,0.07)'; ctx.fill();
+  });
+
+  // Camada 2 — halo de densidade dos inimigos
+  enemySamples.forEach(s => {
+    const {cx,cy}=tc(s.x,s.y);
+    ctx.beginPath(); ctx.arc(cx,cy,10,0,Math.PI*2);
+    ctx.fillStyle='rgba(242,100,100,0.05)'; ctx.fill();
+  });
+
+  // Camada 3 — pontos do jogador (lilás)
+  playerSamples.forEach(s => {
+    const {cx,cy}=tc(s.x,s.y);
+    ctx.beginPath(); ctx.arc(cx,cy,2.5,0,Math.PI*2);
+    ctx.fillStyle='rgba(175,169,236,0.65)'; ctx.fill();
+  });
+
+  // Camada 4 — pontos dos inimigos (vermelho translúcido)
+  enemySamples.forEach(s => {
+    const {cx,cy}=tc(s.x,s.y);
+    ctx.beginPath(); ctx.arc(cx,cy,2.5,0,Math.PI*2);
+    ctx.fillStyle='rgba(242,100,100,0.55)'; ctx.fill();
+  });
+
+  // Camada 3 — ícones de combate
+  // Distinção por player_id: BP_MainCharacter0 = jogador, qualquer outro = inimigo
+  const PLAYER_ID = 'BP_MainCharacter0';
+
+  combat.forEach(c => {
+    if (c.deaths === 0) return;  // sem morte registrada, nada a desenhar
+    const hasValidPos = c.death_x !== undefined && (c.death_x !== 0 || c.death_y !== 0);
+    if (!hasValidPos) return;
+    const {cx,cy} = tc(c.death_x, c.death_y);
+
+    if (c.player_id === PLAYER_ID) {
+      // ── Morte do jogador — círculo vermelho com X ──
+      ctx.beginPath();
+      ctx.arc(cx, cy, 7, 0, Math.PI*2);
+      ctx.fillStyle = '#E24B4A';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx-3.5, cy-3.5); ctx.lineTo(cx+3.5, cy+3.5);
+      ctx.moveTo(cx+3.5, cy-3.5); ctx.lineTo(cx-3.5, cy+3.5);
+      ctx.stroke();
+
+    } else {
+      // ── Kill de inimigo — círculo laranja com alvo ──
+      ctx.beginPath();
+      ctx.arc(cx, cy, 7, 0, Math.PI*2);
+      ctx.fillStyle = '#EF9F27';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 2, 0, Math.PI*2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy-5); ctx.lineTo(cx, cy-3);
+      ctx.moveTo(cx, cy+3); ctx.lineTo(cx, cy+5);
+      ctx.moveTo(cx-5, cy); ctx.lineTo(cx-3, cy);
+      ctx.moveTo(cx+3, cy); ctx.lineTo(cx+5, cy);
+      ctx.stroke();
+    }
+  });
+
+  // Eixos
   ctx.strokeStyle='#2e2e40'; ctx.lineWidth=0.5; ctx.beginPath();
   ctx.moveTo(pad,pad); ctx.lineTo(pad,canvas.height-pad);
   ctx.moveTo(pad,canvas.height-pad); ctx.lineTo(canvas.width-pad,canvas.height-pad); ctx.stroke();

@@ -92,7 +92,8 @@ def init_db():
             x             REAL,
             y             REAL,
             z             REAL,
-            session_time  REAL
+            session_time  REAL,
+            is_player     INTEGER DEFAULT 0
         );
     """)
     conn.commit()
@@ -135,6 +136,7 @@ class PositionSample(BaseModel):
     y:            float
     z:            float
     session_time: float
+    is_player:    bool = False
 
 class AnalyticsPayload(BaseModel):
     session:          SessionModel
@@ -143,12 +145,13 @@ class AnalyticsPayload(BaseModel):
     position_samples: List[PositionSample]     = []
 
 class LiveCombat(BaseModel):
-    player_id:    str
-    kills:        int   = 0
-    deaths:       int   = 0
-    headshots:    int   = 0
-    damage_dealt: float = 0.0
-    damage_taken: float = 0.0
+    player_id:           str
+    kills:               int        = 0
+    deaths:              int        = 0
+    headshots:           int        = 0
+    damage_dealt:        float      = 0.0
+    damage_taken:        float      = 0.0
+    last_death_location: List[float] = []
 
 class LiveMovement(BaseModel):
     player_id:    str
@@ -163,6 +166,7 @@ class LivePosition(BaseModel):
     y:            float
     z:            float
     session_time: float
+    is_player:    bool = False
 
 class HeartbeatPayload(BaseModel):
     session_id:       str
@@ -180,8 +184,19 @@ class HeartbeatPayload(BaseModel):
 @app.post("/heartbeat", status_code=200)
 def receive_heartbeat(payload: HeartbeatPayload):
     combat_list   = [c.model_dump() for c in payload.combat]
+    # Garante que last_death_location está presente mesmo se vier vazio
+    for c in combat_list:
+        if 'last_death_location' not in c:
+            c['last_death_location'] = []
     movement_list = [m.model_dump() for m in payload.movement]
     pos_list      = [p.model_dump() for p in payload.position_samples]
+
+    # Expande last_death_location para death_x/y/z para compatibilidade com o dashboard
+    for c in combat_list:
+        loc = c.get("last_death_location", [])
+        c["death_x"] = loc[0] if len(loc) > 0 else 0
+        c["death_y"] = loc[1] if len(loc) > 1 else 0
+        c["death_z"] = loc[2] if len(loc) > 2 else 0
 
     live_state.update({
         "active":           True,
@@ -246,10 +261,11 @@ def receive_session(payload: AnalyticsPayload):
                   md.cover_count, md.time_in_cover))
         for sample in payload.position_samples:
             conn.execute("""
-                INSERT INTO position_samples (session_id,player_id,x,y,z,session_time)
-                VALUES (?,?,?,?,?,?)
+                INSERT INTO position_samples (session_id,player_id,x,y,z,session_time,is_player)
+                VALUES (?,?,?,?,?,?,?)
             """, (s.session_id, sample.player_id,
-                  sample.x, sample.y, sample.z, sample.session_time))
+                  sample.x, sample.y, sample.z, sample.session_time,
+                  int(sample.is_player)))
         conn.commit()
         live_state["active"] = False
         return {"status": "ok", "session_id": s.session_id}

@@ -1,7 +1,7 @@
 // AnalyticsSubsystem.cpp
 // Source/CoopGame/Analytics/AnalyticsSubsystem.cpp
 
-#include "AnalyticsSubsystem.h"
+#include "Analytics/AnalyticsSubsystem.h"
 
 #include "HttpModule.h"
 #include "Interfaces/IHttpRequest.h"
@@ -15,8 +15,8 @@
 #include "Engine/World.h"
 #include "TimerManager.h"
 
-static const FString BackendURL = TEXT("http://127.0.0.1:8000/session");
-static const FString HeartbeatURL = TEXT("http://127.0.0.1:8000/heartbeat");
+static const FString BackendURL      = TEXT("http://127.0.0.1:8000/session");
+static const FString HeartbeatURL    = TEXT("http://127.0.0.1:8000/heartbeat");
 
 // ============================================================
 //  USubsystem interface
@@ -39,7 +39,7 @@ void UAnalyticsSubsystem::Deinitialize()
 }
 
 // ============================================================
-//  Ciclo de sess�o
+//  Ciclo de sessão
 // ============================================================
 
 void UAnalyticsSubsystem::OnSessionStart(const FString& MapName, int32 NumPlayers)
@@ -51,13 +51,14 @@ void UAnalyticsSubsystem::OnSessionStart(const FString& MapName, int32 NumPlayer
     RegisteredPawns.Empty();
     CrouchStartTimes.Empty();
     CoverStartTimes.Empty();
+    PlayerControlledIds.Empty();
 
-    CurrentSession.SessionId = FGuid::NewGuid().ToString();
-    CurrentSession.MapName = MapName;
+    CurrentSession.SessionId    = FGuid::NewGuid().ToString();
+    CurrentSession.MapName      = MapName;
     CurrentSession.StartTimeISO = FDateTime::UtcNow().ToIso8601();
-    CurrentSession.PlayerCount = NumPlayers;
+    CurrentSession.PlayerCount  = NumPlayers;
 
-    bSessionActive = true;
+    bSessionActive   = true;
     SessionStartTime = GetWorld()->GetTimeSeconds();
 
     GetWorld()->GetTimerManager().SetTimer(
@@ -102,8 +103,8 @@ void UAnalyticsSubsystem::OnSessionEnd(ESessionResult Result)
     CoverStartTimes.Empty();
 
     CurrentSession.DurationSeconds = GetSessionElapsed();
-    CurrentSession.Result = Result;
-    bSessionActive = false;
+    CurrentSession.Result          = Result;
+    bSessionActive                 = false;
 
     const FString Json = BuildPayloadJSON();
     SendToBackend(Json);
@@ -203,9 +204,16 @@ void UAnalyticsSubsystem::UpdatePosition(const FString& PlayerId, const FVector&
 //  Heatmap
 // ============================================================
 
-void UAnalyticsSubsystem::RegisterPlayerPawn(const FString& PlayerId, APawn* Pawn)
+void UAnalyticsSubsystem::RegisterPlayerPawn(const FString& PlayerId, APawn* Pawn, bool bIsPlayer)
 {
-    if (Pawn) RegisteredPawns.Add(PlayerId, TWeakObjectPtr<APawn>(Pawn));
+    if (Pawn)
+    {
+        RegisteredPawns.Add(PlayerId, TWeakObjectPtr<APawn>(Pawn));
+        if (bIsPlayer)
+        {
+            PlayerControlledIds.Add(PlayerId);
+        }
+    }
 }
 
 void UAnalyticsSubsystem::UnregisterPlayerPawn(const FString& PlayerId)
@@ -220,9 +228,10 @@ void UAnalyticsSubsystem::SamplePositions()
     {
         if (!Pair.Value.IsValid()) continue;
         FPositionSample Sample;
-        Sample.PlayerId = Pair.Key;
-        Sample.Location = Pair.Value->GetActorLocation();
+        Sample.PlayerId    = Pair.Key;
+        Sample.Location    = Pair.Value->GetActorLocation();
         Sample.SessionTime = Elapsed;
+        Sample.bIsPlayer   = PlayerControlledIds.Contains(Pair.Key);
         PositionSamples.Add(Sample);
     }
 }
@@ -244,7 +253,7 @@ FMovementData UAnalyticsSubsystem::GetMovementData(const FString& PlayerId) cons
 }
 
 // ============================================================
-//  Serialização JSON - payload final
+//  Serialização JSON — payload final
 // ============================================================
 
 FString UAnalyticsSubsystem::BuildPayloadJSON() const
@@ -253,12 +262,12 @@ FString UAnalyticsSubsystem::BuildPayloadJSON() const
 
     // Session
     TSharedPtr<FJsonObject> SessionObj = MakeShared<FJsonObject>();
-    SessionObj->SetStringField(TEXT("session_id"), CurrentSession.SessionId);
-    SessionObj->SetStringField(TEXT("map_name"), CurrentSession.MapName);
-    SessionObj->SetStringField(TEXT("start_time"), CurrentSession.StartTimeISO);
-    SessionObj->SetNumberField(TEXT("duration_s"), CurrentSession.DurationSeconds);
+    SessionObj->SetStringField(TEXT("session_id"),   CurrentSession.SessionId);
+    SessionObj->SetStringField(TEXT("map_name"),     CurrentSession.MapName);
+    SessionObj->SetStringField(TEXT("start_time"),   CurrentSession.StartTimeISO);
+    SessionObj->SetNumberField(TEXT("duration_s"),   CurrentSession.DurationSeconds);
     SessionObj->SetNumberField(TEXT("player_count"), CurrentSession.PlayerCount);
-    SessionObj->SetStringField(TEXT("result"), UEnum::GetValueAsString(CurrentSession.Result));
+    SessionObj->SetStringField(TEXT("result"),       UEnum::GetValueAsString(CurrentSession.Result));
     Root->SetObjectField(TEXT("session"), SessionObj);
 
     // Combat
@@ -266,9 +275,9 @@ FString UAnalyticsSubsystem::BuildPayloadJSON() const
     for (const auto& Pair : CombatMap)
     {
         TSharedPtr<FJsonObject> PCD = MakeShared<FJsonObject>();
-        PCD->SetNumberField(TEXT("kills"), Pair.Value.Kills);
-        PCD->SetNumberField(TEXT("deaths"), Pair.Value.Deaths);
-        PCD->SetNumberField(TEXT("headshots"), Pair.Value.Headshots);
+        PCD->SetNumberField(TEXT("kills"),        Pair.Value.Kills);
+        PCD->SetNumberField(TEXT("deaths"),       Pair.Value.Deaths);
+        PCD->SetNumberField(TEXT("headshots"),    Pair.Value.Headshots);
         PCD->SetNumberField(TEXT("damage_dealt"), Pair.Value.DamageDealt);
         PCD->SetNumberField(TEXT("damage_taken"), Pair.Value.DamageTaken);
         TArray<TSharedPtr<FJsonValue>> DeathLoc;
@@ -280,17 +289,17 @@ FString UAnalyticsSubsystem::BuildPayloadJSON() const
     }
     Root->SetObjectField(TEXT("combat"), CombatObj);
 
-    // Movement - inclui cover
+    // Movement — inclui cover
     TSharedPtr<FJsonObject> MovObj = MakeShared<FJsonObject>();
     for (const auto& Pair : MovementMap)
     {
         TSharedPtr<FJsonObject> PMD = MakeShared<FJsonObject>();
-        PMD->SetNumberField(TEXT("distance_cm"), Pair.Value.DistanceTraveled);
-        PMD->SetNumberField(TEXT("slide_count"), Pair.Value.SlideCount);
-        PMD->SetNumberField(TEXT("crouch_count"), Pair.Value.CrouchCount);
+        PMD->SetNumberField(TEXT("distance_cm"),    Pair.Value.DistanceTraveled);
+        PMD->SetNumberField(TEXT("slide_count"),    Pair.Value.SlideCount);
+        PMD->SetNumberField(TEXT("crouch_count"),   Pair.Value.CrouchCount);
         PMD->SetNumberField(TEXT("time_in_crouch"), Pair.Value.TimeInCrouch);
-        PMD->SetNumberField(TEXT("cover_count"), Pair.Value.CoverCount);
-        PMD->SetNumberField(TEXT("time_in_cover"), Pair.Value.TimeInCover);
+        PMD->SetNumberField(TEXT("cover_count"),    Pair.Value.CoverCount);
+        PMD->SetNumberField(TEXT("time_in_cover"),  Pair.Value.TimeInCover);
         MovObj->SetObjectField(Pair.Key, PMD);
     }
     Root->SetObjectField(TEXT("movement"), MovObj);
@@ -300,11 +309,12 @@ FString UAnalyticsSubsystem::BuildPayloadJSON() const
     for (const FPositionSample& S : PositionSamples)
     {
         TSharedPtr<FJsonObject> SO = MakeShared<FJsonObject>();
-        SO->SetStringField(TEXT("player_id"), S.PlayerId);
-        SO->SetNumberField(TEXT("x"), S.Location.X);
-        SO->SetNumberField(TEXT("y"), S.Location.Y);
-        SO->SetNumberField(TEXT("z"), S.Location.Z);
+        SO->SetStringField(TEXT("player_id"),    S.PlayerId);
+        SO->SetNumberField(TEXT("x"),            S.Location.X);
+        SO->SetNumberField(TEXT("y"),            S.Location.Y);
+        SO->SetNumberField(TEXT("z"),            S.Location.Z);
         SO->SetNumberField(TEXT("session_time"), S.SessionTime);
+        SO->SetBoolField(TEXT("is_player"),      S.bIsPlayer);
         SamplesArr.Add(MakeShared<FJsonValueObject>(SO));
     }
     Root->SetArrayField(TEXT("position_samples"), SamplesArr);
@@ -316,7 +326,7 @@ FString UAnalyticsSubsystem::BuildPayloadJSON() const
 }
 
 // ============================================================
-//  Heartbeat é enviado a cada 5s com breakdown completo
+//  Heartbeat — enviado a cada 5s com breakdown completo
 // ============================================================
 
 void UAnalyticsSubsystem::SendHeartbeat()
@@ -325,34 +335,40 @@ void UAnalyticsSubsystem::SendHeartbeat()
 
     TSharedPtr<FJsonObject> Root = MakeShared<FJsonObject>();
     Root->SetStringField(TEXT("session_id"), CurrentSession.SessionId);
-    Root->SetStringField(TEXT("map_name"), CurrentSession.MapName);
-    Root->SetNumberField(TEXT("elapsed_s"), GetSessionElapsed());
+    Root->SetStringField(TEXT("map_name"),   CurrentSession.MapName);
+    Root->SetNumberField(TEXT("elapsed_s"),  GetSessionElapsed());
 
-    // Combat array
+    // Combat array — inclui last_death_location para ícones ao vivo
     TArray<TSharedPtr<FJsonValue>> CombatArr;
     for (auto& Pair : CombatMap)
     {
         TSharedPtr<FJsonObject> C = MakeShared<FJsonObject>();
-        C->SetStringField(TEXT("player_id"), Pair.Key);
-        C->SetNumberField(TEXT("kills"), Pair.Value.Kills);
-        C->SetNumberField(TEXT("deaths"), Pair.Value.Deaths);
-        C->SetNumberField(TEXT("headshots"), Pair.Value.Headshots);
+        C->SetStringField(TEXT("player_id"),   Pair.Key);
+        C->SetNumberField(TEXT("kills"),        Pair.Value.Kills);
+        C->SetNumberField(TEXT("deaths"),       Pair.Value.Deaths);
+        C->SetNumberField(TEXT("headshots"),    Pair.Value.Headshots);
         C->SetNumberField(TEXT("damage_dealt"), Pair.Value.DamageDealt);
         C->SetNumberField(TEXT("damage_taken"), Pair.Value.DamageTaken);
+        // Posição da última morte — usada pelo dashboard para ícones ao vivo
+        TArray<TSharedPtr<FJsonValue>> DeathLoc;
+        DeathLoc.Add(MakeShared<FJsonValueNumber>(Pair.Value.LastDeathLocation.X));
+        DeathLoc.Add(MakeShared<FJsonValueNumber>(Pair.Value.LastDeathLocation.Y));
+        DeathLoc.Add(MakeShared<FJsonValueNumber>(Pair.Value.LastDeathLocation.Z));
+        C->SetArrayField(TEXT("last_death_location"), DeathLoc);
         CombatArr.Add(MakeShared<FJsonValueObject>(C));
     }
     Root->SetArrayField(TEXT("combat"), CombatArr);
 
-    // Movement array - inclui cover
+    // Movement array — inclui cover
     TArray<TSharedPtr<FJsonValue>> MovArr;
     for (auto& Pair : MovementMap)
     {
         TSharedPtr<FJsonObject> M = MakeShared<FJsonObject>();
-        M->SetStringField(TEXT("player_id"), Pair.Key);
-        M->SetNumberField(TEXT("distance_cm"), Pair.Value.DistanceTraveled);
-        M->SetNumberField(TEXT("slide_count"), Pair.Value.SlideCount);
+        M->SetStringField(TEXT("player_id"),    Pair.Key);
+        M->SetNumberField(TEXT("distance_cm"),  Pair.Value.DistanceTraveled);
+        M->SetNumberField(TEXT("slide_count"),  Pair.Value.SlideCount);
         M->SetNumberField(TEXT("crouch_count"), Pair.Value.CrouchCount);
-        M->SetNumberField(TEXT("cover_count"), Pair.Value.CoverCount);
+        M->SetNumberField(TEXT("cover_count"),  Pair.Value.CoverCount);
         MovArr.Add(MakeShared<FJsonValueObject>(M));
     }
     Root->SetArrayField(TEXT("movement"), MovArr);
@@ -362,11 +378,12 @@ void UAnalyticsSubsystem::SendHeartbeat()
     for (const FPositionSample& S : PositionSamples)
     {
         TSharedPtr<FJsonObject> P = MakeShared<FJsonObject>();
-        P->SetStringField(TEXT("player_id"), S.PlayerId);
-        P->SetNumberField(TEXT("x"), S.Location.X);
-        P->SetNumberField(TEXT("y"), S.Location.Y);
-        P->SetNumberField(TEXT("z"), S.Location.Z);
+        P->SetStringField(TEXT("player_id"),    S.PlayerId);
+        P->SetNumberField(TEXT("x"),            S.Location.X);
+        P->SetNumberField(TEXT("y"),            S.Location.Y);
+        P->SetNumberField(TEXT("z"),            S.Location.Z);
         P->SetNumberField(TEXT("session_time"), S.SessionTime);
+        P->SetBoolField(TEXT("is_player"),      S.bIsPlayer);
         PosArr.Add(MakeShared<FJsonValueObject>(P));
     }
     Root->SetArrayField(TEXT("position_samples"), PosArr);
@@ -406,13 +423,9 @@ void UAnalyticsSubsystem::OnHTTPResponse(
     FHttpRequestPtr Request, FHttpResponsePtr Response, bool bSuccess)
 {
     if (bSuccess && Response.IsValid())
-    {
         UE_LOG(LogTemp, Log, TEXT("AnalyticsSubsystem: backend responded %d."), Response->GetResponseCode());
-    }
     else
-    {
         UE_LOG(LogTemp, Warning, TEXT("AnalyticsSubsystem: failed to reach backend. Is it running?"));
-    }
 }
 
 // ============================================================

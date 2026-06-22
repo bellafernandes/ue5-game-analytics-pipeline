@@ -108,7 +108,7 @@ df["score_stealth"]    = normalize(df["total_covers"] + df["avg_time_in_cover"])
 #  Rusher   → alta agressividade e mobilidade
 #  Sniper   → alta precisão (headshot rate), baixa mobilidade
 #  Survivor → alto KDA, baixas mortes
-#  Stealth  → muito crouch, movimento lento, cover
+#  Stealth  → muito crouch, movimento lento
 #  Casual   → sem tendência dominante ou dados insuficientes
 
 def classify(row):

@@ -38,6 +38,10 @@ struct FPositionSample
 
     UPROPERTY()
     FString PlayerId;
+
+    // true = jogador controlado, false = inimigo/NPC
+    UPROPERTY()
+    bool bIsPlayer = false;
 };
 
 
