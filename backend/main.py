@@ -1,5 +1,5 @@
-# main.py — Analytics Backend para CoopGame
-# Rode com: uvicorn main:app --reload
+# Game Analytics Backend
+# Run: uvicorn main:app --reload
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,9 +8,11 @@ from typing import Dict, List
 import sqlite3
 import csv
 import os
+import threading
+import importlib.util
 from datetime import datetime, timezone
 
-app = FastAPI(title="CoopGame Analytics", version="1.0.0")
+app = FastAPI(title="Game Analytics", version="1.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -21,6 +23,7 @@ app.add_middleware(
 
 DB_PATH       = "analytics.db"
 SEGMENTS_PATH = "powerbi_export/player_segments.csv"
+SEGMENTATION_SCRIPT = "player_segmentation.py"
 
 live_state: dict = {
     "active":           False,
@@ -39,9 +42,7 @@ live_state: dict = {
 }
 
 
-# ============================================================
-#  Banco de dados
-# ============================================================
+# Database ================================
 
 def get_db():
     conn = sqlite3.connect(DB_PATH)
@@ -102,9 +103,26 @@ def init_db():
 init_db()
 
 
-# ============================================================
-#  Modelos
-# ============================================================
+# Automatic segmentation - runs in the background at the end of the session ================================
+
+def run_segmentation():
+    #Runs player_segmentation.py in the background without blocking the API
+    try:
+        spec = importlib.util.spec_from_file_location("player_segmentation", SEGMENTATION_SCRIPT)
+        if spec is None:
+            print("[Segmentation] Script not found:", SEGMENTATION_SCRIPT)
+            return
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        print("[Segmentation] Completed automatically.")
+    except SystemExit:
+        # player_segmentation.py calls exit() if there are no data, ignore
+        pass
+    except Exception as e:
+        print(f"[Segmentation] Error: {e}")
+
+
+# Models ================================
 
 class SessionModel(BaseModel):
     session_id:   str
@@ -177,21 +195,18 @@ class HeartbeatPayload(BaseModel):
     position_samples: List[LivePosition] = []
 
 
-# ============================================================
-#  Sessão ao vivo
-# ============================================================
+# Live Session ================================
 
 @app.post("/heartbeat", status_code=200)
 def receive_heartbeat(payload: HeartbeatPayload):
     combat_list   = [c.model_dump() for c in payload.combat]
-    # Garante que last_death_location está presente mesmo se vier vazio
-    for c in combat_list:
-        if 'last_death_location' not in c:
-            c['last_death_location'] = []
     movement_list = [m.model_dump() for m in payload.movement]
     pos_list      = [p.model_dump() for p in payload.position_samples]
 
-    # Expande last_death_location para death_x/y/z para compatibilidade com o dashboard
+    for c in combat_list:
+        if 'last_death_location' not in c:
+            c['last_death_location'] = []
+
     for c in combat_list:
         loc = c.get("last_death_location", [])
         c["death_x"] = loc[0] if len(loc) > 0 else 0
@@ -226,9 +241,7 @@ def get_live():
     return live_state
 
 
-# ============================================================
-#  Sessão finalizada
-# ============================================================
+# Finished Session ================================
 
 @app.post("/session", status_code=201)
 def receive_session(payload: AnalyticsPayload):
@@ -268,6 +281,11 @@ def receive_session(payload: AnalyticsPayload):
                   int(sample.is_player)))
         conn.commit()
         live_state["active"] = False
+
+        # Triggers automatic segmentation in the background
+        thread = threading.Thread(target=run_segmentation, daemon=True)
+        thread.start()
+
         return {"status": "ok", "session_id": s.session_id}
     except Exception as e:
         conn.rollback()
@@ -305,7 +323,7 @@ def get_session_detail(session_id: str):
 @app.get("/segments")
 def get_segments():
     if not os.path.exists(SEGMENTS_PATH):
-        raise HTTPException(status_code=404, detail="Rode player_segmentation.py primeiro.")
+        raise HTTPException(status_code=404, detail="Segmentation not yet generated. Play a session first.")
     segments = []
     with open(SEGMENTS_PATH, encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
@@ -315,7 +333,7 @@ def get_segments():
                         "avg_damage_ratio","avg_distance_m","total_slides","total_crouches",
                         "avg_time_in_crouch","total_covers","avg_time_in_cover",
                         "score_aggression","score_precision","score_mobility",
-                        "score_survival","score_stealth","profile_confidence"]:
+                        "score_survival","score_stealth","dominant_score","profile_confidence"]:
                 try: row[key] = float(row[key])
                 except (ValueError, KeyError): pass
             segments.append(row)

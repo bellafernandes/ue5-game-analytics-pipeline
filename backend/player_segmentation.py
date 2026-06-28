@@ -1,10 +1,4 @@
-# player_segmentation.py
-# Segmenta jogadores por perfil de comportamento com base nos dados de combate e movimento
-#
-# Como usar:
-#   1. Coloca esse arquivo na mesma pasta do analytics.db
-#   2. Roda: python player_segmentation.py
-#   3. O CSV aparece na pasta "powerbi_export"
+# Segments players by behavioral profile based on combat and movement data
 
 import sqlite3
 import pandas as pd
@@ -17,9 +11,8 @@ os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 conn = sqlite3.connect(DB_PATH)
 
-# ============================================================
-#  Carrega e prepara os dados
-# ============================================================
+
+# Loads and prepares the data ================================
 
 combat   = pd.read_sql_query("SELECT * FROM combat", conn)
 movement = pd.read_sql_query("SELECT * FROM movement", conn)
@@ -27,10 +20,10 @@ sessions = pd.read_sql_query("SELECT session_id, map_name, duration_s FROM sessi
 conn.close()
 
 if combat.empty:
-    print("Nenhum dado de combate encontrado. Rode o jogo primeiro.")
+    print("No combat data found. Run the game first.")
     exit()
 
-# Métricas derivadas de combate
+# Combat derived metrics
 combat["kda"] = (
     (combat["kills"] + combat["headshots"] / 2) /
     combat["deaths"].clip(lower=1)
@@ -44,7 +37,7 @@ combat["damage_ratio"] = (
     combat["damage_dealt"] / combat["damage_taken"].clip(lower=1)
 ).round(2)
 
-# Agrega por jogador (média entre todas as sessões)
+# Aggregates by player (average across all sessions)
 combat_agg = combat.groupby("player_id").agg(
     sessions_played   = ("session_id", "count"),
     avg_kills         = ("kills", "mean"),
@@ -57,7 +50,7 @@ combat_agg = combat.groupby("player_id").agg(
     avg_damage_ratio  = ("damage_ratio", "mean"),
 ).round(2).reset_index()
 
-# Agrega movimento por jogador
+# Aggregates movement data by player
 if not movement.empty:
     movement["distance_m"] = (movement["distance_cm"] / 100).round(1)
     movement_agg = movement.groupby("player_id").agg(
@@ -79,13 +72,7 @@ else:
     df["avg_time_in_cover"]  = 0.0
 
 
-# ============================================================
-#  Normalização 0-1 para scoring
-#
-#  Com um único jogador, max == min e o range é zero.
-#  Retornamos 0.0 em vez de 0.5 para não inflar scores
-#  artificialmente e forçar uma classificação incorreta.
-# ============================================================
+#  0-1 normalization for scoring ================================
 
 def normalize(series):
     rng = series.max() - series.min()
@@ -100,16 +87,42 @@ df["score_mobility"]   = normalize(df["avg_distance_m"] + df["total_slides"])
 df["score_survival"]   = normalize(df["avg_kda"] - df["avg_deaths"])
 df["score_stealth"]    = normalize(df["total_covers"] + df["avg_time_in_cover"])
 
+# dominant_score (Highest normalized score of the player)
+score_cols = ["score_aggression", "score_precision", "score_mobility", "score_survival", "score_stealth"]
+df["dominant_score"] = df[score_cols].max(axis=1).round(2)
 
-# ============================================================
-#  Classificação por perfil
-# ============================================================
-#
-#  Rusher   → alta agressividade e mobilidade
-#  Sniper   → alta precisão (headshot rate), baixa mobilidade
-#  Survivor → alto KDA, baixas mortes
-#  Stealth  → muito crouch, movimento lento
-#  Casual   → sem tendência dominante ou dados insuficientes
+
+
+# Engagement and Consistency Metrics ================================
+
+# engagement_risk (Based on the ratio of deaths/kills, handling division by zero)
+def calculate_engagement_risk(row):
+    if row["avg_kills"] == 0:
+        return "High" if row["avg_deaths"] > 0 else "Low"
+    
+    if row["avg_deaths"] > row["avg_kills"] * 2:
+        return "High"
+    elif row["avg_deaths"] > row["avg_kills"]:
+        return "Medium"
+    else:
+        return "Low"
+
+df["engagement_risk"] = df.apply(calculate_engagement_risk, axis=1)
+
+# session_consistency (Frequency relative to the base average)
+mean_sessions = df["sessions_played"].mean() if not df.empty else 1
+def calculate_consistency(sessions_played):
+    if sessions_played > mean_sessions * 1.2:
+        return "High"
+    elif sessions_played < mean_sessions * 0.8:
+        return "Low"
+    else:
+        return "Medium"
+
+df["session_consistency"] = df["sessions_played"].apply(calculate_consistency)
+
+
+# Classification by profile ================================
 
 def classify(row):
     scores = {
@@ -121,11 +134,9 @@ def classify(row):
 
     best_score = max(scores.values())
 
-    # Todos os scores iguais = jogador único sem referência comparativa
     if len(set(round(v, 4) for v in scores.values())) == 1:
         return "Casual", 0.0
 
-    # Nenhum perfil se destaca o suficiente
     if best_score < 0.35:
         return "Casual", best_score
 
@@ -138,44 +149,48 @@ df[["profile", "profile_confidence"]] = df.apply(
 )
 
 
-# ============================================================
-#  Descrições dos perfis
-# ============================================================
+# Descriptions and Action Recommendations ================================
 
 profile_descriptions = {
-    "Rusher":   "Alta agressividade e mobilidade. Entra primeiro, morre mais, causa muito dano.",
-    "Sniper":   "Alta taxa de headshot, pouco movimento. Prefere distância e precisão.",
-    "Survivor": "Alto KDA, equilibrado. Prioriza sobrevivência sem abrir mão do dano.",
-    "Stealth":  "Usa muito crouch, movimenta-se menos. Prefere abordagem furtiva.",
-    "Casual":   "Padrão de jogo variado, sem tendência dominante.",
+    "Rusher":   "High aggression and mobility. Goes in first, secures the most kills, deals massive damage.",
+    "Sniper":   "High headshot rate, low movement. Prefers distance and precision.",
+    "Survivor": "High KDA, balanced. Prioritizes survival without sacrificing damage.",
+    "Stealth":  "Uses crouch frequently, moves less. Prefers stealthy approaches.",
+    "Casual":   "Varied gameplay style, no dominant trend.",
+}
+
+profile_actions = {
+    "Rusher":   "Increase combat intensity, optimize spawn points in enclosed spaces, and offer rewards with shotgun/SMG.",
+    "Sniper":   "Create long-range sight lines, introduce vertical advantage points, and balance high-caliber ammunition.",
+    "Survivor": "Provide tactical utility items, create structured choke points, and design complex defensive scenarios.",
+    "Stealth":  "Add alternative flanking routes, implement dynamic cover positioning, and introduce sound dampening mechanics.",
+    "Casual":   "Introduce dynamic tutorials, varied loadouts, and track individual metric growth to foster specialization.",
 }
 
 df["profile_description"] = df["profile"].map(profile_descriptions)
+df["recommended_action"]  = df["profile"].map(profile_actions)
 
 
-# ============================================================
-#  Exporta
-# ============================================================
+# Exports ================================
 
 output_cols = [
-    "player_id", "sessions_played",
+    "player_id", "sessions_played", "session_consistency",
     "avg_kills", "avg_deaths", "avg_headshots",
     "avg_kda", "avg_headshot_rate", "avg_damage_dealt", "avg_damage_taken", "avg_damage_ratio",
     "avg_distance_m", "total_slides", "total_crouches", "avg_time_in_crouch",
     "total_covers", "avg_time_in_cover",
     "score_aggression", "score_precision", "score_mobility", "score_survival", "score_stealth",
-    "profile", "profile_confidence", "profile_description",
+    "dominant_score", "profile", "profile_confidence", "engagement_risk", "profile_description", "recommended_action"
 ]
 
 result = df[output_cols]
 result.to_csv(f"{OUTPUT_DIR}/player_segments.csv", index=False, encoding="utf-8-sig")
 
-print(f"Segmentação concluída — {len(result)} jogador(es) classificado(s):\n")
+print(f"Segmentation completed — {len(result)} player(s) classified:\n")
 for _, row in result.iterrows():
-    conf = f"{row['profile_confidence']:.0%}" if row['profile_confidence'] > 0 else "n/a (sessão única)"
+    conf = f"{row['profile_confidence']:.0%}" if row['profile_confidence'] > 0 else "n/a (single session)"
     print(f"  {row['player_id']:20s} → {row['profile']:10s} "
-          f"(confiança: {conf}) | "
-          f"KDA: {row['avg_kda']} | Headshot rate: {row['avg_headshot_rate']}%")
+          f"(confidence: {conf} | Risk: {row['engagement_risk']:6s}) | "
+          f"KDA: {row['avg_kda']} | Highest Score: {row['dominant_score']}")
 
-print(f"\nArquivo gerado: ./{OUTPUT_DIR}/player_segments.csv")
-print("Importe no Power BI para visualizar os perfis.")
+print(f"\nFile generated: ./{OUTPUT_DIR}/player_segments.csv")

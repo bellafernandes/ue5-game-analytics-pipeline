@@ -1,11 +1,3 @@
-# export_to_csv.py
-# Exporta os dados do analytics.db para CSVs prontos para o Power BI
-#
-# Como usar:
-#   1. Coloca esse arquivo na mesma pasta do analytics.db
-#   2. Roda: python export_to_csv.py
-#   3. Os CSVs aparecem na pasta "powerbi_export"
-
 import sqlite3
 import pandas as pd
 import os
@@ -19,31 +11,27 @@ conn = sqlite3.connect(DB_PATH)
 print(f"Conectado em: {DB_PATH}")
 
 
-# ============================================================
-#  1. Sessões
-# ============================================================
+# Sessions ================================
 
 sessions = pd.read_sql_query("SELECT * FROM sessions", conn)
 
-# Converte duração de segundos para minutos
+# Converts duration from seconds to minutes
 sessions["duration_min"] = (sessions["duration_s"] / 60).round(2)
 
-# Traduz resultado para português
+
 result_map = {
-    "ESessionResult::Victory":   "Vitória",
-    "ESessionResult::Defeat":    "Derrota",
-    "ESessionResult::Abandoned": "Abandonada",
-    "ESessionResult::Unknown":   "Desconhecido",
+    "ESessionResult::Victory":   "Victory",
+    "ESessionResult::Defeat":    "Defeat",
+    "ESessionResult::Abandoned": "Abandoned",
+    "ESessionResult::Unknown":   "Unknown",
 }
 sessions["result_pt"] = sessions["result"].map(result_map).fillna(sessions["result"])
 
 sessions.to_csv(f"{OUTPUT_DIR}/sessions.csv", index=False, encoding="utf-8-sig")
-print(f"  sessions.csv — {len(sessions)} linhas")
+print(f"  sessions.csv — {len(sessions)} lines")
 
 
-# ============================================================
-#  2. Combate com KDA calculado
-# ============================================================
+# Combat with calculated KDA ================================
 
 combat = pd.read_sql_query("SELECT * FROM combat", conn)
 
@@ -58,42 +46,36 @@ combat["headshot_rate"] = (
     (combat["headshots"] / combat["kills"].clip(lower=1)) * 100
 ).round(1)
 
-# Net damage (causado - recebido)
+# Net damage (dealt - taken)
 combat["net_damage"] = (combat["damage_dealt"] - combat["damage_taken"]).round(1)
 
 combat.to_csv(f"{OUTPUT_DIR}/combat.csv", index=False, encoding="utf-8-sig")
-print(f"  combat.csv — {len(combat)} linhas")
+print(f"  combat.csv — {len(combat)} lines")
 
 
-# ============================================================
-#  3. Movimento com distância em metros
-# ============================================================
+# Movement with distance in meters ================================
 
 movement = pd.read_sql_query("SELECT * FROM movement", conn)
 
-# UE usa centímetros — converte para metros
+# UE uses centimeters - converts to meters
 movement["distance_m"] = (movement["distance_cm"] / 100).round(1)
 
-# Tempo em crouch em minutos
+# Time in crouch in minutes
 movement["crouch_min"] = (movement["time_in_crouch"] / 60).round(2)
 
 movement.to_csv(f"{OUTPUT_DIR}/movement.csv", index=False, encoding="utf-8-sig")
-print(f"  movement.csv — {len(movement)} linhas")
+print(f"  movement.csv — {len(movement)} lines")
 
 
-# ============================================================
-#  4. Amostras de posição para heatmap
-# ============================================================
+# Position samples for heatmap ================================
 
 positions = pd.read_sql_query("SELECT * FROM position_samples", conn)
 
 positions.to_csv(f"{OUTPUT_DIR}/positions.csv", index=False, encoding="utf-8-sig")
-print(f"  positions.csv — {len(positions)} linhas")
+print(f"  positions.csv — {len(positions)} lines")
 
 
-# ============================================================
-#  5. Tabela consolidada por jogador (visão geral)
-# ============================================================
+# Consolidated table by player (overview) ================================
 
 if not combat.empty and not movement.empty:
     consolidated = pd.merge(
@@ -105,7 +87,7 @@ if not combat.empty and not movement.empty:
         how="outer"
     )
 
-    # Junta com nome do mapa e resultado da sessão
+    # List containing the map name and session result
     consolidated = pd.merge(
         consolidated,
         sessions[["session_id", "map_name", "result_pt", "duration_min"]],
@@ -114,12 +96,11 @@ if not combat.empty and not movement.empty:
     )
 
     consolidated.to_csv(f"{OUTPUT_DIR}/players_consolidated.csv", index=False, encoding="utf-8-sig")
-    print(f"  players_consolidated.csv — {len(consolidated)} linhas")
+    print(f"  players_consolidated.csv — {len(consolidated)} lines")
 else:
-    print("  players_consolidated.csv — pulado (sem dados suficientes)")
+    print("  players_consolidated.csv — skipped (insufficient data)")
 
 
 conn.close()
 
-print(f"\nExportação concluída! Arquivos em: ./{OUTPUT_DIR}/")
-print("Agora abra o Power BI e importe os CSVs da pasta 'powerbi_export'.")
+print(f"\nExport complete! Files in: ./{OUTPUT_DIR}/")

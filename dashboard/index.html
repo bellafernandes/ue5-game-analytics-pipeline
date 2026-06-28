@@ -38,6 +38,7 @@
   .section-title { font-size: 13px; font-weight: 500; color: #6b6b80; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 12px; margin-top: 24px; }
   .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 24px; }
   .metric-card { background: #1a1a24; border-radius: 8px; padding: 14px 16px; }
+  .metric-card-result { width: max-content; min-width: 148px; justify-self: start; }
   .metric-card .label { font-size: 12px; color: #6b6b80; margin-bottom: 6px; }
   .metric-card .value { font-size: 22px; font-weight: 500; }
   .metric-card .sub   { font-size: 11px; color: #4e4e66; margin-top: 2px; }
@@ -48,10 +49,10 @@
   .players-table tr:last-child td { border-bottom: none; }
   .charts-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 24px; }
   .chart-box { background: #1a1a24; border: 0.5px solid #2e2e40; border-radius: 10px; padding: 16px; }
-  .chart-box .chart-title { font-size: 12px; color: #6b6b80; margin-bottom: 12px; }
+  .chart-box .chart-title { font-size: 16px; color: #6b6b80; margin-bottom: 12px; }
   .heatmap-box { background: #1a1a24; border: 0.5px solid #2e2e40; border-radius: 10px; padding: 16px; margin-bottom: 24px; }
   .heatmap-canvas { width: 100%; height: 320px; border-radius: 6px; background: #12121a; display: block; }
-  .heatmap-legend { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #6b6b80; margin-top: 8px; }
+  .heatmap-legend { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #6b6b80; margin-top: 8px; }
   .legend-grad { width: 80px; height: 8px; border-radius: 4px; background: linear-gradient(to right, #1a1a24, #7F77DD, #EEEDFE); }
   .segments-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 24px; }
   .segment-card { background: #1a1a24; border: 0.5px solid #2e2e40; border-radius: 10px; padding: 16px; }
@@ -81,71 +82,71 @@
   <h1>Game Analytics</h1>
   <div class="status-pill">
     <span class="status-dot" id="statusDot"></span>
-    <span id="statusText">conectando...</span>
+    <span id="statusText">connecting...</span>
   </div>
 </div>
 
 <div class="container">
   <div id="errorBox" class="error-box" style="display:none">
-    Backend não encontrado em <strong>http://127.0.0.1:8000</strong>. Rode o <code>start.bat</code> e recarregue.
+    Backend not found at <strong>http://127.0.0.1:8000</strong>. Run the <code>start.bat</code> file and reload the page.
   </div>
 
   <div class="sessions-header">
-    <h2>Sessões</h2>
-    <button class="btn" onclick="loadSessions()">↻ Atualizar</button>
+    <h2>Sessions</h2>
+    <button class="btn" onclick="loadSessions()">↻ Update</button>
   </div>
-  <div class="sessions-list" id="sessionsList"><div class="loading">Carregando sessões...</div></div>
+  <div class="sessions-list" id="sessionsList"><div class="loading">Loading sessions...</div></div>
 
   <div class="detail" id="detailPanel">
-    <div class="section-title">Resumo da sessão</div>
+    <div class="section-title">Session Summary</div>
     <div class="metrics-grid" id="metricsGrid"></div>
 
-    <div class="section-title">Jogadores</div>
+    <div class="section-title">Players</div>
     <div class="table-wrap">
       <table class="players-table">
         <thead><tr>
-          <th>Jogador</th><th>Kills</th><th>Mortes</th><th>Headshots</th>
-          <th>Dano causado</th><th>Dano recebido</th>
-          <th>Distância (m)</th><th>Slides</th><th>Crouchs</th>
+          <th>Player</th><th>Kills</th><th>Deaths</th><th>Headshots</th>
+          <th>Damage Dealt</th><th>Damage Taken</th>
+          <th>Distance (m)</th><th>Slides</th><th>Crouches</th>
         </tr></thead>
         <tbody id="playersBody"></tbody>
       </table>
     </div>
 
-    <div class="section-title">Combate</div>
+    <div class="section-title">Combat</div>
     <div class="charts-row">
-      <div class="chart-box"><div class="chart-title">Kills por entidade</div><div style="position:relative;height:220px;"><canvas id="killsChart"></canvas></div></div>
-      <div class="chart-box"><div class="chart-title">Dano causado por entidade</div><div style="position:relative;height:220px;"><canvas id="dmgDealtChart"></canvas></div></div>
-      <div class="chart-box"><div class="chart-title">Dano recebido por entidade</div><div style="position:relative;height:220px;"><canvas id="dmgTakenChart"></canvas></div></div>
+      <div class="chart-box"><div class="chart-title">Kills by Entity</div><div style="position:relative;height:220px;"><canvas id="killsChart"></canvas></div></div>
+      <div class="chart-box"><div class="chart-title">Damage Dealt by Entity</div><div style="position:relative;height:220px;"><canvas id="dmgDealtChart"></canvas></div></div>
+      <div class="chart-box"><div class="chart-title">Damage Taken by Entity</div><div style="position:relative;height:220px;"><canvas id="dmgTakenChart"></canvas></div></div>
     </div>
 
-    <div class="section-title">Heatmap de posições</div>
+    <div class="section-title">Position Heatmap</div>
     <div class="heatmap-box">
       <canvas class="heatmap-canvas" id="heatmapCanvas"></canvas>
       <div class="heatmap-legend" style="flex-wrap:wrap; gap:12px;">
-        <span>Baixa densidade</span><div class="legend-grad"></div><span>Alta densidade</span>
+        <span>Low density</span><div class="legend-grad"></div><span>High density</span>
         <span style="display:flex;align-items:center;gap:6px;margin-left:12px;">
           <span style="width:10px;height:10px;border-radius:50%;background:rgba(175,169,236,0.65);display:inline-block;"></span>
-          Trajeto do jogador
+          Player trajectory
         </span>
         <span style="display:flex;align-items:center;gap:6px;">
           <span style="width:10px;height:10px;border-radius:50%;background:rgba(242,100,100,0.65);display:inline-block;"></span>
-          Trajeto dos inimigos
+          Enemy trajectory
         </span>
         <span style="display:flex;align-items:center;gap:6px;">
           <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="#E24B4A" stroke="#fff" stroke-width="1"/><line x1="4" y1="4" x2="10" y2="10" stroke="#fff" stroke-width="1.5"/><line x1="10" y1="4" x2="4" y2="10" stroke="#fff" stroke-width="1.5"/></svg>
-          Morte do jogador
+          Player Death
         </span>
         <span style="display:flex;align-items:center;gap:6px;">
           <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="#EF9F27" stroke="#fff" stroke-width="1"/><circle cx="7" cy="7" r="2.5" fill="#fff"/><line x1="7" y1="1" x2="7" y2="4" stroke="#fff" stroke-width="1.2"/><line x1="7" y1="10" x2="7" y2="13" stroke="#fff" stroke-width="1.2"/><line x1="1" y1="7" x2="4" y2="7" stroke="#fff" stroke-width="1.2"/><line x1="10" y1="7" x2="13" y2="7" stroke="#fff" stroke-width="1.2"/></svg>
-          Kill de inimigo
+          Enemy Kill
         </span>
       </div>
     </div>
 
-    <div class="section-title">Perfil de jogadores</div>
-    <div class="info-box">Perfis calculados com base em todas as sessões.</div>
-    <div class="segments-grid" id="segmentsGrid"><div class="loading">Carregando perfis...</div></div>
+    <div class="section-title">Player Profiles</div>
+    <div class="info-box">Profiles calculated based on all sessions.</div>
+    <div class="segments-grid" id="segmentsGrid"><div class="loading">Loading profiles...</div></div>
   </div>
 </div>
 
@@ -153,16 +154,17 @@
 <script>
 const API = 'http://127.0.0.1:8000';
 let charts = {};
+let chartCache = {};
 let openSessionId = null;  // 'LIVE' ou session_id string
 let segmentsLoaded = false;
 
-// ── Helpers ───────────────────────────────────────────────────
+// Helpers =========================================
 
 function resultBadge(result) {
   const r = (result||'').toLowerCase();
   const map = { victory:'victory', defeat:'defeat', abandoned:'abandoned' };
   const cls = map[r]||'unknown';
-  const labels = { victory:'Vitória', defeat:'Derrota', abandoned:'Abandonada', unknown:result||'Desconhecido' };
+  const labels = { victory:'Victory', defeat:'Defeat', abandoned:'Abandoned', unknown:result||'Unknown' };
   return `<span class="badge ${cls}">${labels[cls]||result}</span>`;
 }
 function fmtDuration(s) {
@@ -178,7 +180,35 @@ function shortLabel(str) {
 }
 function destroyChart(key) { if (charts[key]) { charts[key].destroy(); charts[key]=null; } }
 
-// ── Health ────────────────────────────────────────────────────
+function getHumanPlayerIds(positions, combat) {
+  const ids = new Set(
+    (positions || [])
+      .filter(s => s.is_player === true || s.is_player === 1)
+      .map(s => s.player_id)
+      .filter(Boolean)
+  );
+  if (ids.size) return ids;
+  return new Set(
+    (combat || [])
+      .map(c => c.player_id)
+      .filter(id => id && /MainCharacter/i.test(id))
+  );
+}
+
+function sumPlayerCombatStats(combat, positions) {
+  const playerIds = getHumanPlayerIds(positions, combat);
+  const rows = playerIds.size
+    ? (combat || []).filter(c => playerIds.has(c.player_id))
+    : (combat || []);
+  return rows.reduce((acc, c) => ({
+    kills:         acc.kills         + (c.kills         || 0),
+    deaths:        acc.deaths        + (c.deaths        || 0),
+    damage_dealt:  acc.damage_dealt  + (c.damage_dealt  || 0),
+    damage_taken:  acc.damage_taken  + (c.damage_taken  || 0),
+  }), { kills: 0, deaths: 0, damage_dealt: 0, damage_taken: 0 });
+}
+
+// Health ==========================================================
 
 async function checkHealth() {
   try {
@@ -196,7 +226,7 @@ async function checkHealth() {
   return false;
 }
 
-// ── Polling ───────────────────────────────────────────────────
+// Polling ==========================================================
 
 async function poll() {
   try {
@@ -210,14 +240,11 @@ async function poll() {
       if (!liveRow) injectLiveRow(live);
       else document.querySelector('#row-LIVE .dur').textContent = fmtDuration(live.elapsed_s);
 
-      // Abre painel ao vivo automaticamente se nenhuma sessão estiver selecionada
-      if (openSessionId === null || openSessionId === 'LIVE') {
+      if (openSessionId === null) {
         openSessionId = 'LIVE';
         selectRow('LIVE');
-        renderLiveDetail(live);
       }
-      // Se o painel ao vivo já está aberto, atualiza sem scroll
-      else if (openSessionId === 'LIVE') {
+      if (openSessionId === 'LIVE') {
         renderLiveDetail(live);
       }
 
@@ -228,7 +255,7 @@ async function poll() {
           openSessionId = null;
           segmentsLoaded = false;
           await loadSessions();
-          // Abre automaticamente a sessão mais recente
+          // Automatically opens the most recent session
           const firstRow = document.querySelector('.session-row');
           if (firstRow) firstRow.click();
         }
@@ -237,7 +264,7 @@ async function poll() {
   } catch {}
 }
 
-// ── Linha ao vivo ─────────────────────────────────────────────
+// Live Row =========================================================
 
 function injectLiveRow(live) {
   const list = document.getElementById('sessionsList');
@@ -249,12 +276,12 @@ function injectLiveRow(live) {
   div.onclick = () => { openSessionId='LIVE'; selectRow('LIVE'); };
   div.innerHTML = `
     <div>
-      <div class="map"><span class="live-dot visible"></span>${live.map_name||'Em andamento'}</div>
-      <div class="sid">sessão ativa</div>
+      <div class="map"><span class="live-dot visible"></span>${live.map_name||'In progress'}</div>
+      <div class="sid">Active session</div>
     </div>
     <div class="dur">${fmtDuration(live.elapsed_s)}</div>
-    <div class="dur">1 jogador</div>
-    <span class="badge live">Ao vivo</span>
+    <div class="dur">1 player</div>
+    <span class="badge live">Live</span>
   `;
   list.prepend(div);
 }
@@ -266,27 +293,34 @@ function selectRow(id) {
   document.getElementById('detailPanel').classList.add('visible');
 }
 
-// ── Detalhe ao vivo — atualiza TUDO exceto segmentação ────────
+// Live Detail - updates everything except segmentation ==============
 
 function renderLiveDetail(live) {
-  // Métricas
+  // Metrics - human players only (enemies also have deaths, which skews KDA/efficiency)
+  const { kills: _lKills, deaths: _lDeaths, damage_dealt: _lDmgDealt, damage_taken: _lDmgTaken } =
+    sumPlayerCombatStats(live.combat, live.positions);
+  const _lKDA        = (_lKills / Math.max(_lDeaths, 1)).toFixed(2);
+  const _lDmgPerKill = _lKills > 0 ? Math.round(_lDmgDealt / _lKills).toLocaleString() : '—';
+  const _lEfficiency = _lDmgTaken > 0 ? (_lDmgDealt / _lDmgTaken).toFixed(2) : '—';
+
   document.getElementById('metricsGrid').innerHTML = `
-    <div class="metric-card"><div class="label">Duração</div><div class="value">${fmtDuration(live.elapsed_s)}</div></div>
-    <div class="metric-card"><div class="label">Mapa</div><div class="value" style="font-size:14px;padding-top:4px;">${live.map_name||'—'}</div></div>
-    <div class="metric-card"><div class="label">Total de kills</div><div class="value">${live.kills||0}</div></div>
-    <div class="metric-card"><div class="label">Total de mortes</div><div class="value">${live.deaths||0}</div></div>
-    <div class="metric-card"><div class="label">Dano causado</div><div class="value">${Math.round(live.damage_dealt||0).toLocaleString()}</div></div>
-    <div class="metric-card"><div class="label">Dano recebido</div><div class="value">${Math.round(live.damage_taken||0).toLocaleString()}</div></div>
-    <div class="metric-card"><div class="label">Amostras heatmap</div><div class="value">${live.position_samples||0}</div></div>
-    <div class="metric-card"><div class="label">Status</div><div class="value" style="font-size:14px;padding-top:4px;"><span class="badge live">Ao vivo</span></div></div>
+    <div class="metric-card"><div class="label">Duration</div><div class="value">${fmtDuration(live.elapsed_s)}</div></div>
+    <div class="metric-card"><div class="label">Map</div><div class="value" style="font-size:14px;padding-top:4px;">${live.map_name||'—'}</div></div>
+    <div class="metric-card"><div class="label">KDA</div><div class="value">${_lKDA}</div></div>
+    <div class="metric-card"><div class="label">Damage per Kill</div><div class="value">${_lDmgPerKill}</div></div>
+    <div class="metric-card"><div class="label">Efficiency</div><div class="value">${_lEfficiency}</div></div>
+    <div class="metric-card"><div class="label">Damage Dealt</div><div class="value">${Math.round(_lDmgDealt).toLocaleString()}</div></div>
+    <div class="metric-card"><div class="label">Damage Taken</div><div class="value">${Math.round(_lDmgTaken).toLocaleString()}</div></div>
+    <div class="metric-card"><div class="label">Heatmap Samples</div><div class="value">${live.position_samples||0}</div></div>
+    <div class="metric-card"><div class="label">Status</div><div class="value" style="font-size:14px;padding-top:4px;"><span class="badge live">Live</span></div></div>
   `;
 
-  // Tabela de jogadores — usa breakdown do heartbeat
+  // Player table - uses heartbeat breakdown
   const combat   = live.combat   || [];
   const movement = live.movement || [];
   renderPlayersTableRaw(combat, movement);
 
-  // Gráficos
+  // Charts
   const combatData = { combat: combat };
   renderKillsChart(combatData);
   renderDmgDealtChart(combatData);
@@ -295,14 +329,14 @@ function renderLiveDetail(live) {
   // Heatmap
   renderHeatmap({ positions: live.positions || [], combat: live.combat || [] });
 
-  // Segmentação — carrega só uma vez por sessão ao vivo
+  // Segmentation - loads only once per live session
   if (!segmentsLoaded) {
     loadSegments();
     segmentsLoaded = true;
   }
 }
 
-// ── Tabela genérica (aceita arrays brutos) ─────────────────────
+// Generic table (accepts raw arrays) ========================================
 
 function renderPlayersTableRaw(combat, movement) {
   const movMap = {};
@@ -311,7 +345,7 @@ function renderPlayersTableRaw(combat, movement) {
   const playerIds = [...new Set(combat.map(c=>c.player_id))];
   if (!playerIds.length) {
     document.getElementById('playersBody').innerHTML =
-      '<tr><td colspan="9" style="text-align:center;color:#4e4e66;padding:20px;">Sem dados de jogadores ainda</td></tr>';
+      '<tr><td colspan="9" style="text-align:center;color:#4e4e66;padding:20px;">No player data available yet</td></tr>';
     return;
   }
   document.getElementById('playersBody').innerHTML = playerIds.map(pid => {
@@ -328,7 +362,7 @@ function renderPlayersTableRaw(combat, movement) {
   }).join('');
 }
 
-// ── Sessões históricas ────────────────────────────────────────
+// Historical sessions ==============================================
 
 async function loadSessions() {
   const ok = await checkHealth();
@@ -339,7 +373,7 @@ async function loadSessions() {
   const liveRow = document.getElementById('row-LIVE');
   Array.from(list.querySelectorAll('.session-row:not(#row-LIVE)')).forEach(el=>el.remove());
   if (!sessions.length && !liveRow) {
-    list.innerHTML = '<div class="empty">Nenhuma sessão gravada ainda</div>';
+    list.innerHTML = '<div class="empty">No recorded sessions yet</div>';
     return;
   }
   sessions.forEach(s => {
@@ -349,18 +383,18 @@ async function loadSessions() {
     div.onclick = () => loadDetail(s.session_id);
     div.innerHTML = `
       <div>
-        <div class="map">${s.map_name||'Mapa desconhecido'}</div>
+        <div class="map">${s.map_name||'Unknown Map'}</div>
         <div class="sid">${shortId(s.session_id)}</div>
       </div>
       <div class="dur">${fmtDuration(s.duration_s)}</div>
-      <div class="dur">${s.player_count||0} jogador${s.player_count!==1?'es':''}</div>
+      <div class="dur">${s.player_count||0} player${s.player_count!==1?'s':''}</div>
       ${resultBadge(s.result)}
     `;
     list.appendChild(div);
   });
 }
 
-// ── Detalhe sessão histórica ──────────────────────────────────
+// Detail session ==============================================
 
 async function loadDetail(sessionId) {
   openSessionId = sessionId;
@@ -380,20 +414,23 @@ async function loadDetail(sessionId) {
 }
 
 function renderMetrics(data) {
-  const s=data.session;
-  const totalKills  = (data.combat||[]).reduce((a,c)=>a+(c.kills||0),0);
-  const totalDeaths = (data.combat||[]).reduce((a,c)=>a+(c.deaths||0),0);
-  const totalDmg    = (data.combat||[]).reduce((a,c)=>a+(c.damage_dealt||0),0);
-  const totalDist   = (data.movement||[]).reduce((a,m)=>a+(m.distance_cm||0),0);
+  const s = data.session;
+  const { kills: totalKills, deaths: totalDeaths, damage_dealt: totalDmg, damage_taken: totalDmgTaken } =
+    sumPlayerCombatStats(data.combat, data.positions);
+  const totalDist     = (data.movement||[]).reduce((a,m)=>a+(m.distance_cm||0),0);
+  const kda           = (totalKills / Math.max(totalDeaths, 1)).toFixed(2);
+  const dmgPerKill    = totalKills > 0 ? Math.round(totalDmg / totalKills).toLocaleString() : '—';
+  const efficiency    = totalDmgTaken > 0 ? (totalDmg / totalDmgTaken).toFixed(2) : '—';
   document.getElementById('metricsGrid').innerHTML = `
     <div class="metric-card"><div class="label">Duração</div><div class="value">${fmtDuration(s.duration_s)}</div></div>
     <div class="metric-card"><div class="label">Jogadores</div><div class="value">${s.player_count||0}</div></div>
-    <div class="metric-card"><div class="label">Total de kills</div><div class="value">${totalKills}</div></div>
-    <div class="metric-card"><div class="label">Total de mortes</div><div class="value">${totalDeaths}</div></div>
+    <div class="metric-card"><div class="label">KDA</div><div class="value">${kda}</div></div>
+    <div class="metric-card"><div class="label">Dano por kill</div><div class="value">${dmgPerKill}</div></div>
+    <div class="metric-card"><div class="label">Eficiência</div><div class="value">${efficiency}</div></div>
     <div class="metric-card"><div class="label">Dano total</div><div class="value">${Math.round(totalDmg).toLocaleString()}</div></div>
     <div class="metric-card"><div class="label">Distância total</div><div class="value">${Math.round(totalDist/100).toLocaleString()}</div><div class="sub">metros</div></div>
     <div class="metric-card"><div class="label">Amostras heatmap</div><div class="value">${(data.positions||[]).length}</div></div>
-    <div class="metric-card"><div class="label">Resultado</div><div class="value" style="font-size:14px;margin-top:4px;">${resultBadge(s.result)}</div></div>
+    <div class="metric-card metric-card-result"><div class="label">Resultado</div><div class="value" style="font-size:14px;margin-top:4px;">${resultBadge(s.result)}</div></div>
   `;
 }
 
@@ -401,7 +438,7 @@ function renderPlayersTable(data) {
   renderPlayersTableRaw(data.combat||[], data.movement||[]);
 }
 
-// ── Gráficos ──────────────────────────────────────────────────
+// Charts =====================================================
 
 const CHART_OPT = {
   responsive:true, maintainAspectRatio:false, indexAxis:'y',
@@ -412,21 +449,69 @@ const CHART_OPT = {
   }
 };
 
-function makeBar(canvasId, labels, values, color) {
-  destroyChart(canvasId);
-  const canvas = document.getElementById(canvasId);
-  charts[canvasId] = new Chart(canvas, {
-    type:'bar',
-    data:{ labels:labels.map(shortLabel), datasets:[{data:values,backgroundColor:color,borderRadius:4}] },
-    options:{ ...CHART_OPT }
+
+function makeBar(canvasId, labels, values, color)
+{
+  const normalizedLabels = labels.map(shortLabel);
+
+  const signature = JSON.stringify({
+    labels: normalizedLabels,
+    values
   });
+
+
+  
+  if (chartCache[canvasId] === signature)
+  {
+    return;
+  }
+
+  chartCache[canvasId] = signature;
+
+  
+  if (!charts[canvasId])
+  {
+    const canvas = document.getElementById(canvasId);
+
+    charts[canvasId] = new Chart(canvas, {
+      type: 'bar',
+
+      data: {
+        labels: normalizedLabels,
+        datasets: [{
+          data: values,
+          backgroundColor: color,
+          borderRadius: 4
+        }]
+      },
+
+      options: {
+        ...CHART_OPT,
+
+        animation: {
+          duration: 700,
+          easing: 'easeOutQuart'
+        }
+      }
+    });
+
+    return;
+  }
+
+  
+  // Updates only when there is a change
+  
+  charts[canvasId].data.labels = normalizedLabels;
+  charts[canvasId].data.datasets[0].data = values;
+
+  charts[canvasId].update();
 }
 
 function renderKillsChart(data)    { makeBar('killsChart',    (data.combat||[]).map(c=>c.player_id), (data.combat||[]).map(c=>c.kills||0),                    '#534AB7'); }
 function renderDmgDealtChart(data) { makeBar('dmgDealtChart', (data.combat||[]).map(c=>c.player_id), (data.combat||[]).map(c=>Math.round(c.damage_dealt||0)), '#1D9E75'); }
 function renderDmgTakenChart(data) { makeBar('dmgTakenChart', (data.combat||[]).map(c=>c.player_id), (data.combat||[]).map(c=>Math.round(c.damage_taken||0)), '#993C1D'); }
 
-// ── Heatmap ───────────────────────────────────────────────────
+// Heatmap =============================================
 
 function renderHeatmap(data) {
   const canvas = document.getElementById('heatmapCanvas');
@@ -436,7 +521,7 @@ function renderHeatmap(data) {
   canvas.width = canvas.offsetWidth||800; canvas.height = 320;
   ctx.fillStyle='#12121a'; ctx.fillRect(0,0,canvas.width,canvas.height);
 
-  // Coleta todas as coordenadas para calcular bounds (posições + mortes + kills)
+  // Collects all coordinates to calculate bounds (positions + deaths + kills)
   const allX = [], allY = [];
   samples.forEach(s => { allX.push(s.x); allY.push(s.y); });
   combat.forEach(c => {
@@ -447,7 +532,7 @@ function renderHeatmap(data) {
 
   if (!allX.length) {
     ctx.fillStyle='#4e4e66'; ctx.font='13px sans-serif'; ctx.textAlign='center';
-    ctx.fillText('Sem amostras de posição ainda', canvas.width/2, canvas.height/2);
+    ctx.fillText('No position samples yet', canvas.width/2, canvas.height/2);
     return;
   }
 
@@ -462,50 +547,50 @@ function renderHeatmap(data) {
     };
   }
 
-  const PLAYER_ID_HM = 'BP_MainCharacter0';
+  const PLAYER_ID_HM = 'BP_MainCharacter_0';
   const playerSamples = samples.filter(s => s.is_player === true  || s.player_id === PLAYER_ID_HM || s.is_player === 1);
   const enemySamples  = samples.filter(s => s.is_player === false || s.is_player === 0 && s.player_id !== PLAYER_ID_HM);
 
-  // Camada 1 — halo de densidade do jogador
+  // Layer 1 - player density halo
   playerSamples.forEach(s => {
     const {cx,cy}=tc(s.x,s.y);
     ctx.beginPath(); ctx.arc(cx,cy,10,0,Math.PI*2);
     ctx.fillStyle='rgba(127,119,221,0.07)'; ctx.fill();
   });
 
-  // Camada 2 — halo de densidade dos inimigos
+  // Layer 2 - enemy density halo
   enemySamples.forEach(s => {
     const {cx,cy}=tc(s.x,s.y);
     ctx.beginPath(); ctx.arc(cx,cy,10,0,Math.PI*2);
     ctx.fillStyle='rgba(242,100,100,0.05)'; ctx.fill();
   });
 
-  // Camada 3 — pontos do jogador (lilás)
+  // Layer 3 - player points (lilac)
   playerSamples.forEach(s => {
     const {cx,cy}=tc(s.x,s.y);
     ctx.beginPath(); ctx.arc(cx,cy,2.5,0,Math.PI*2);
     ctx.fillStyle='rgba(175,169,236,0.65)'; ctx.fill();
   });
 
-  // Camada 4 — pontos dos inimigos (vermelho translúcido)
+  // Layer 4 - enemy points (translucent red)
   enemySamples.forEach(s => {
     const {cx,cy}=tc(s.x,s.y);
     ctx.beginPath(); ctx.arc(cx,cy,2.5,0,Math.PI*2);
     ctx.fillStyle='rgba(242,100,100,0.55)'; ctx.fill();
   });
 
-  // Camada 3 — ícones de combate
-  // Distinção por player_id: BP_MainCharacter0 = jogador, qualquer outro = inimigo
-  const PLAYER_ID = 'BP_MainCharacter0';
+  // Layer 3 - combat icons
+  // Distinction by player_id: BP_MainCharacter_0 = player, any other = enemy
+  const PLAYER_ID = 'BP_MainCharacter_0';
 
   combat.forEach(c => {
-    if (c.deaths === 0) return;  // sem morte registrada, nada a desenhar
+    if (c.deaths === 0) return;  // no death recorded, nothing to draw
     const hasValidPos = c.death_x !== undefined && (c.death_x !== 0 || c.death_y !== 0);
     if (!hasValidPos) return;
     const {cx,cy} = tc(c.death_x, c.death_y);
 
     if (c.player_id === PLAYER_ID) {
-      // ── Morte do jogador — círculo vermelho com X ──
+      // Player death - red circle with X
       ctx.beginPath();
       ctx.arc(cx, cy, 7, 0, Math.PI*2);
       ctx.fillStyle = '#E24B4A';
@@ -521,7 +606,7 @@ function renderHeatmap(data) {
       ctx.stroke();
 
     } else {
-      // ── Kill de inimigo — círculo laranja com alvo ──
+      // Enemy kill - orange circle with target
       ctx.beginPath();
       ctx.arc(cx, cy, 7, 0, Math.PI*2);
       ctx.fillStyle = '#EF9F27';
@@ -544,7 +629,7 @@ function renderHeatmap(data) {
     }
   });
 
-  // Eixos
+  // Axes
   ctx.strokeStyle='#2e2e40'; ctx.lineWidth=0.5; ctx.beginPath();
   ctx.moveTo(pad,pad); ctx.lineTo(pad,canvas.height-pad);
   ctx.moveTo(pad,canvas.height-pad); ctx.lineTo(canvas.width-pad,canvas.height-pad); ctx.stroke();
@@ -554,41 +639,54 @@ function renderHeatmap(data) {
   ctx.fillText(`Y: ${Math.round(minY)} → ${Math.round(maxY)}`,0,0); ctx.restore();
 }
 
-// ── Segmentação ───────────────────────────────────────────────
+// Segmentation =================================================
 
 async function loadSegments() {
   const grid = document.getElementById('segmentsGrid');
-  grid.innerHTML = '<div class="loading">Carregando perfis...</div>';
+  grid.innerHTML = '<div class="loading">Loading profiles...</div>';
   try {
     const r = await fetch(API+'/segments');
-    if (!r.ok) { grid.innerHTML='<div class="empty">Rode <code>python player_segmentation.py</code> para gerar os perfis.</div>'; return; }
+    if (!r.ok) { grid.innerHTML='<div class="empty">Run <code>python player_segmentation.py</code> to generate profiles.</div>'; return; }
     const segs = await r.json();
-    if (!segs.length) { grid.innerHTML='<div class="empty">Nenhum perfil encontrado.</div>'; return; }
+    if (!segs.length) { grid.innerHTML='<div class="empty">No profiles found.</div>'; return; }
     const dims = [
-      {key:'score_aggression',label:'Agressividade'},
-      {key:'score_precision', label:'Precisão'},
-      {key:'score_mobility',  label:'Mobilidade'},
-      {key:'score_survival',  label:'Sobrevivência'},
-      {key:'score_stealth',   label:'Furtividade'},
+      {key:'score_aggression',label:'Aggressiveness'},
+      {key:'score_precision', label:'Precision'},
+      {key:'score_mobility',  label:'Mobility'},
+      {key:'score_survival',  label:'Survivability'},
+      {key:'score_stealth',   label:'Stealth'},
     ];
     grid.innerHTML = segs.map(seg => {
       const conf = Math.round((parseFloat(seg.profile_confidence)||0)*100);
+      const dominant = Math.round((parseFloat(seg.dominant_score)||0)*100);
+
+      const riskColor = { High:'#F09595', Medium:'#EF9F27', Low:'#5DCAA5' };
+      const riskBg    = { High:'#4a1a1a', Medium:'#3a3020', Low:'#0d3a2a' };
+      const risk = seg.engagement_risk || 'Low';
+
       const bars = dims.map(d => {
         const pct = Math.round((parseFloat(seg[d.key])||0)*100);
         return `<div class="score-row"><span>${d.label}</span><div class="score-track"><div class="score-fill" style="width:${pct}%"></div></div><span class="score-val">${pct}%</span></div>`;
       }).join('');
+
       return `<div class="segment-card">
         <div class="player-name" title="${seg.player_id}">${seg.player_id}</div>
-        <span class="profile-badge profile-${seg.profile}">${seg.profile}</span>
-        <div style="font-size:11px;color:#4e4e66;margin-bottom:8px;">Confiança: ${conf}% · ${seg.sessions_played} sessão(ões)</div>
-        <div style="font-size:11px;color:#6b6b80;margin-bottom:10px;">${seg.profile_description||''}</div>
-        <div class="score-bars">${bars}</div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <span class="profile-badge profile-${seg.profile}">${seg.profile}</span>
+          <span style="font-size:11px;font-weight:600;padding:3px 8px;border-radius:20px;background:${riskBg[risk]};color:${riskColor[risk]};">Risk ${risk}</span>
+        </div>
+        <div style="font-size:11px;color:#4e4e66;margin-bottom:6px;">
+          Confidence: ${conf}% · Dominant Score: ${dominant}% · ${seg.sessions_played} session(s)
+        </div>
+        <div style="font-size:11px;color:#6b6b80;margin-bottom:8px;">${seg.profile_description||''}</div>
+        <div class="score-bars" style="margin-bottom:10px;">${bars}</div>
+        ${seg.recommended_action ? `<div style="font-size:11px;color:#4e4e80;border-top:0.5px solid #2e2e40;padding-top:8px;line-height:1.5;"><span style="color:#6b6b80;font-weight:500;">Recommendation: </span>${seg.recommended_action}</div>` : ''}
       </div>`;
     }).join('');
-  } catch { grid.innerHTML='<div class="empty">Erro ao carregar segmentação.</div>'; }
+  } catch { grid.innerHTML='<div class="empty">Error loading segmentation.</div>'; }
 }
 
-// ── Init ──────────────────────────────────────────────────────
+// Init =========================================
 loadSessions();
 setInterval(poll, 2000);
 setInterval(checkHealth, 10000);

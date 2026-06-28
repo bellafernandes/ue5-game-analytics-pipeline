@@ -1,15 +1,10 @@
-// AnalyticsTypes.h
-// Source/CoopGame/Analytics/AnalyticsTypes.h
-
 #pragma once
 
 #include "CoreMinimal.h"
 #include "AnalyticsTypes.generated.h"
 
 
-// ---------------------------------------------------------------------------
-//  Resultado da sessão
-// ---------------------------------------------------------------------------
+//  Session result ==============================================
 
 UENUM(BlueprintType)
 enum class ESessionResult : uint8
@@ -21,9 +16,7 @@ enum class ESessionResult : uint8
 };
 
 
-// ---------------------------------------------------------------------------
-//  Amostra de posição — coletada por timer a cada 2s
-// ---------------------------------------------------------------------------
+//  Position sample collected by timer every 2 seconds ==================
 
 USTRUCT(BlueprintType)
 struct FPositionSample
@@ -39,15 +32,12 @@ struct FPositionSample
     UPROPERTY()
     FString PlayerId;
 
-    // true = jogador controlado, false = inimigo/NPC
+    // true = player-controlled, false = enemy/NPC
     UPROPERTY()
     bool bIsPlayer = false;
 };
 
-
-// ---------------------------------------------------------------------------
-//  Dados de combate acumulados por jogador
-// ---------------------------------------------------------------------------
+//  Combat data accumulated per player ===========================
 
 USTRUCT(BlueprintType)
 struct FCombatData
@@ -74,16 +64,14 @@ struct FCombatData
 };
 
 
-// ---------------------------------------------------------------------------
-//  Dados de movimento acumulados por jogador
-// ---------------------------------------------------------------------------
+//  Movement data accumulated per player =========================
 
 USTRUCT(BlueprintType)
 struct FMovementData
 {
     GENERATED_BODY()
 
-    // Distância total percorrida (cm — unidade padrão do UE)
+    // Total distance traveled (cm - standard EU unit)
     UPROPERTY(BlueprintReadOnly)
     float DistanceTraveled = 0.f;
 
@@ -96,14 +84,14 @@ struct FMovementData
     UPROPERTY(BlueprintReadOnly)
     float TimeInCrouch = 0.f;
 
-    // Cover — métrica de furtividade
+    // Cover - stealth metric
     UPROPERTY(BlueprintReadOnly)
     int32 CoverCount = 0;
 
     UPROPERTY(BlueprintReadOnly)
     float TimeInCover = 0.f;
 
-    // Campos internos — não serializados
+    // Internal fields are not serialized
     UPROPERTY(Transient)
     FVector LastKnownLocation = FVector::ZeroVector;
 
@@ -115,9 +103,7 @@ struct FMovementData
 };
 
 
-// ---------------------------------------------------------------------------
-//  Dados gerais da sessão
-// ---------------------------------------------------------------------------
+//  General session data =============================
 
 USTRUCT(BlueprintType)
 struct FSessionData
@@ -144,9 +130,7 @@ struct FSessionData
 };
 
 
-// ---------------------------------------------------------------------------
-//  Payload completo enviado ao backend ao fim da partida
-// ---------------------------------------------------------------------------
+//  Full payload sent to the backend at the end of the match ================
 
 USTRUCT()
 struct FAnalyticsPayload
