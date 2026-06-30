@@ -7,3 +7,5 @@ powerbi_export/
 # Python
 __pycache__/
 *.pyc
+
+venv/
