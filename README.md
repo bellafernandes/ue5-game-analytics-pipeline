@@ -11,9 +11,9 @@ UE5 (C++)                  Backend (Python)         Visualization
 ─────────────────          ─────────────────        ──────────────────
 UAnalyticsSubsystem   →    FastAPI + SQLite    →    HTML Dashboard
   Session tracking    POST /session            →    Power BI (CSV export)
-  Combat events                                →    Player Segmentation
-  Movement events
-  Position sampling
+  Combat events        ↳ triggers auto re-segmentation
+  Movement events      POST /heartbeat (live)  →    Live session view
+  Position sampling    GET  /segments
   (heatmap, 2s interval)
 ```
 
@@ -29,6 +29,8 @@ UAnalyticsSubsystem   →    FastAPI + SQLite    →    HTML Dashboard
 - **SQLite persistence** — structured relational storage across 4 tables
 - **CSV export** — Pandas pipeline with derived metrics (KDA, headshot rate, net damage)
 - **Player segmentation** — scoring model classifying players as Rusher, Sniper, Survivor, Stealth, or Casual
+- **Live session tracking** — `/heartbeat` and `/live` endpoints expose in-progress session state (kills, damage, position count) before the session ends
+- **Automatic re-segmentation** — segmentation re-runs in a background thread every time a session is saved, keeping `player_segments.csv` up to date without manual steps
 - **Standalone dashboard** — single HTML file with session list, metrics, bar charts, and position heatmap
 
 ---
@@ -140,9 +142,12 @@ CSV files are written to `backend/powerbi_export/` and can be imported directly 
 
 | Method | Route | Description |
 |---|---|---|
-| `POST` | `/session` | Receives full session payload from UE5 |
+| `POST` | `/session` | Receives full session payload from UE5, triggers background re-segmentation |
+| `POST` | `/heartbeat` | Receives in-progress session state (combat, movement, positions) every few seconds |
+| `GET` | `/live` | Returns current live session state, auto-expires after 10s without a heartbeat |
 | `GET` | `/sessions` | Lists all recorded sessions |
 | `GET` | `/sessions/{id}` | Full session detail including position samples |
+| `GET` | `/segments` | Returns player segmentation profiles and scores |
 | `GET` | `/health` | Backend status check |
 
 ---
@@ -159,9 +164,17 @@ CSV files are written to `backend/powerbi_export/` and can be imported directly 
 
 ---
 
+## Synthetic Data for Benchmarking
+
+The game is not yet published, so production-scale datasets aren't available. To validate the pipeline under realistic load (and to benchmark the upcoming DuckDB + Parquet layer), session, combat, movement, and position data are generated synthetically using `faker` and `numpy` — with realistic distributions (clustered death positions to simulate map hotspots, normally distributed KDA, variable session durations) rather than uniform random values.
+
+Any performance figures reported for the v2 pipeline (e.g. events processed per second) are based on this synthetic dataset and are explicitly labeled as such. The architecture and query patterns are designed to transfer directly to real player data once the game ships.
+
+---
+
 ## What's Next
 
-- PostgreSQL migration for multi-session scale
-- Docker Compose setup for one-command deployment
-- Anomaly detection for identifying outlier sessions
+- **DuckDB + Parquet pipeline (v2)** — replace the SQLite + Pandas transformation layer with DuckDB querying Parquet files directly, benchmarked against a synthetic dataset of 1M+ gameplay events
+- **Star schema for Power BI** — restructure the consolidated export into fact/dimension tables (fact_combat, fact_movement, dim_session, dim_player) for proper BI modeling
 - Session replay from position samples
+- Anomaly detection for identifying outlier sessions
